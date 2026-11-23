@@ -23,16 +23,16 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **Chaos stages** recolour the stage, convert its enemies and giants, raise rewards and corrupt that section's Council member.
 - With **WoL Arcanos**, stages can also be **Radiant** or **Prism**.
 - **Infused stages** (after freeing the elements by beating the Primordial Alchemist's true form): two elements merged, with enemies, giants and rivals that use both, and drops that lean toward that pair.
-- **Pure stages** (after completing the Great Work): pearl white, enemies wield every element, infused drops twice as common.
+- **Pure stages** (after completing the Great Work): pearl white, enemies wield every element, fused, dual and Pure versions more common in drops and at the merchant.
 
 ### Infusion
 - **Tomix, the Mixing Tome** (Tomi's gold cousin) comes to the arcana merchant during runs. In his spellbook, keep one arcana and sacrifice another (or buy a card off the shelf to sacrifice). The kept arcana takes the sacrificed one's element: damage type, status effect, +10% damage, and its animation, icon and card in that element's colours.
 - **Dual infusion**: later in a run, an infused arcana can take a second element. Its casts alternate between the two.
-- **Unlocks**: every infused version you make stays unlocked. In the Hub, Tomix floats across from Tomi on the matching planter: his book lets you choose each arcana's version: the original, a single infused version, or a dual pair (the arcana's own element counts).
-- **Random versions**: runs sometimes roll a dual version for you, and **Nocturne's shuffle** (free, with presets: full, arcana only, robe and relic, one element, alchemist) can roll any version you've unlocked.
+- **Unlocks**: every infused version you make stays unlocked. In the Hub, Tomix floats across from Tomi on the matching planter: his book lets you choose each arcana's version: the original, a single infused version, or a dual pair (the arcana's own element counts). Your choices go with the loadout you start a run with; arcana you find or buy in a run take their own version.
+- **Random versions**: **Nocturne's shuffle** (free, with presets: full, arcana only, robe and relic, one element, alchemist) can roll any version you've unlocked.
 - **Infusion trials**: three waves with all your arcana forced into one element, for a pre-infused reward.
 - **Albedo: Pure versions**: unlock every element as a version of one arcana and it can be chosen Pure at Tomix: white, and each hit strikes with the enemy's weakest element. In runs it can't be infused but absorbs sacrificed arcana for extra damage of their element. The White Mantle boosts it.
-- **The arcana merchant** often sells arcana you've unlocked infused versions of as one of those versions.
+- **Found and sold versions**: every arcana that drops or is sold at the arcana merchant during a run rolls its version (the game's enhanced roll still applies on top): regular 75%, fused (one other element) 15%, dual fused 7%, and Pure 3% once you've unlocked that arcana's Pure version. Rarer versions cost more at the merchant. The chances are in the config.
 
 ### Robes (in the wardrobe, through LegendAPI)
 - **White Mantle**: beat the Primordial Alchemist. Infused and dual arcana hit harder and cool down faster.

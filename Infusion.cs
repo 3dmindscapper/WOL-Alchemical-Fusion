@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -19,7 +19,7 @@ namespace WolHybridBosses
         internal const float DamageBonus = 1.10f;
         internal static ElementType? ForcedElement; // v0.8.0: set while an infusion trial runs (TrialEvent)
         static readonly Dictionary<string, ElementType> infused = new Dictionary<string, ElementType>();
-        static readonly Dictionary<string, ElementType> pending = new Dictionary<string, ElementType>(); // pre-infused drops / stock, until picked up
+        static readonly Dictionary<string, string> pending = new Dictionary<string, string>(); // pre-infused drops / stock until picked up: "Fire", "Fire+Ice" or "Pure" (v2.3.13)
         static readonly HashSet<AttackInfo> done = new HashSet<AttackInfo>();
         // v0.9.16: dual infusion (late run): a second element; the arcana's casts alternate between the two.
         static readonly Dictionary<string, ElementType> second = new Dictionary<string, ElementType>();
@@ -28,6 +28,8 @@ namespace WolHybridBosses
 
         // From the third section of the castle (or any later loop) on.
         internal static bool DualAllowed { get { return GameController.tierCount >= 2 || GameController.loopCount >= 1; } }
+        // v2.3.13: the versions chosen at Tomix apply directly only at home; a run copies them onto its starting loadout.
+        static bool AtHomeChoices { get { return !TomiInfusion.InRun; } }
         internal static bool InfusedThisRun(string skillID) { return !string.IsNullOrEmpty(skillID) && infused.ContainsKey(skillID); }
         // The second element of a dual: this run's dual infusion; else (when not infused this run) the pair chosen at
         // Tomi in the Hub; else a dual version rolled for this run (v0.9.18).
@@ -36,10 +38,12 @@ namespace WolHybridBosses
             el = ElementType.Neutral;
             if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID)) return false;
             if (second.TryGetValue(skillID, out el)) return true;
+            string offered; // v2.3.13: a dual card on offer (drop / shop), not yet picked up
+            if (!infused.ContainsKey(skillID) && pending.TryGetValue(skillID, out offered)) { ElementType? o2 = PickSecond(offered); if (o2.HasValue) { el = o2.Value; return true; } return false; }
             if (infused.ContainsKey(skillID)) return false;
             string shuffled;
             if (runPick.TryGetValue(skillID, out shuffled)) { ElementType? s2 = PickSecond(shuffled); if (s2.HasValue) { el = s2.Value; return true; } return false; }
-            if (InfusionUnlocks.SelectedRaw(skillID) != null)
+            if (AtHomeChoices && InfusionUnlocks.SelectedRaw(skillID) != null) // v2.3.13: in a run, only the starting loadout keeps it (runPick)
             {
                 ElementType? s = InfusionUnlocks.SelectedSecond(skillID);
                 if (s.HasValue) { el = s.Value; return true; }
@@ -61,7 +65,6 @@ namespace WolHybridBosses
 
         // v0.9.18: dual versions rolled for this run (arcana with 2+ unlocked versions and no version chosen at Tomi).
         static readonly Dictionary<string, ElementType[]> runDual = new Dictionary<string, ElementType[]>();
-        internal const float RunDualChance = 0.15f;
 
         // v0.9.19: versions rolled by Nocturne's shuffle (paid randomized build): skill ID -> "" (original), "Fire" or
         // "Fire+Ice". They win over your Tomi choice for that run.
@@ -91,22 +94,43 @@ namespace WolHybridBosses
         static ElementType? PickFirst(string raw) { if (string.IsNullOrEmpty(raw)) return null; int plus = raw.IndexOf('+'); return InfusionUnlocks.FromName(plus >= 0 ? raw.Substring(0, plus) : raw); }
         static ElementType? PickSecond(string raw) { int plus = raw != null ? raw.IndexOf('+') : -1; return plus >= 0 ? InfusionUnlocks.FromName(raw.Substring(plus + 1)) : null; }
 
+        // v2.3.13: the loadout last seen at home (noted by BountyBoard), in case the run's first frame has no player yet.
+        static List<string> homeLoadout = new List<string>();
+        static float homeNoted;
+        internal static void NoteHomeLoadout()
+        {
+            if (Time.unscaledTime < homeNoted) return;
+            homeNoted = Time.unscaledTime + 0.5f;
+            List<string> l = LoadoutOf(Elites.Player0);
+            if (l.Count > 0) homeLoadout = l;
+        }
+
+        static List<string> LoadoutOf(Player p)
+        {
+            List<string> loadout = new List<string>();
+            if (p != null && p.assignedSkills != null)
+                foreach (Player.SkillState s in p.assignedSkills)
+                    if (s != null && !string.IsNullOrEmpty(s.skillID) && !loadout.Contains(s.skillID)) loadout.Add(s.skillID);
+            return loadout;
+        }
+
         internal static void RollRunDuals()
         {
             runDual.Clear();
             if (!Plugin.InfusionEnabled.Value) return;
-            List<string> names = new List<string>();
-            foreach (string id in InfusionUnlocks.UnlockedIds)
+            // v2.3.13: your Tomix choices go with the loadout you start the run with, and only with it: arcana found or
+            // bought in the run take their version from the drop / shop roll (VersionRoll).
+            List<string> loadout = LoadoutOf(Elites.Player0);
+            if (loadout.Count == 0) loadout = new List<string>(homeLoadout); // the player not set up yet on the run's first frame: the loadout last seen at home
+            int kept = 0;
+            foreach (string id in loadout)
             {
-                if (InfusionUnlocks.SelectedRaw(id) != null || runPick.ContainsKey(id)) continue; // your choice at Tomi / the shuffle wins
-                List<ElementType[]> pairs = InfusionUnlocks.Pairs(id);
-                if (pairs.Count == 0 || UnityEngine.Random.value >= RunDualChance) continue;
-                runDual[id] = pairs[UnityEngine.Random.Range(0, pairs.Count)];
-                names.Add(IntroUI.SkillName(id) + " (" + Name(runDual[id][0]) + " / " + Name(runDual[id][1]) + ")");
+                string raw = InfusionUnlocks.SelectedRaw(id);
+                if (raw == null || runPick.ContainsKey(id) || plain.Contains(id)) continue;
+                runPick[id] = raw; kept++;
             }
-            if (names.Count == 0) return;
-            Plugin.Log.LogInfo("INFUSION dual versions this run: " + string.Join(", ", names.ToArray()));
-            IntroUI.Show("Dual versions this run", string.Join("  ·  ", names.GetRange(0, Mathf.Min(3, names.Count)).ToArray()) + (names.Count > 3 ? "  ·  ..." : ""), new Color(1f, 0.82f, 0.3f), null, 4f);
+            Plugin.Log.LogInfo("INFUSION run start: " + kept + " Tomix choice(s) kept on the starting loadout (" + loadout.Count + " arcana)");
+            // v2.3.14: the random run duals (15% per arcana left original) are gone: you start exactly as you chose.
         }
 
         // This run's infusion, else the version chosen at Tomi in the Hub (an unlocked infused version).
@@ -117,7 +141,7 @@ namespace WolHybridBosses
             if (infused.TryGetValue(skillID, out el)) return true;
             string shuffled;
             if (runPick.TryGetValue(skillID, out shuffled)) { ElementType? f = PickFirst(shuffled); if (f.HasValue) { el = f.Value; return true; } return false; }
-            ElementType? chosen = InfusionUnlocks.Selected(skillID);
+            ElementType? chosen = AtHomeChoices ? InfusionUnlocks.Selected(skillID) : null; // v2.3.13: in a run, only the starting loadout keeps it (runPick)
             if (chosen.HasValue) { el = chosen.Value; return true; }
             ElementType[] rolled;
             if (runDual.TryGetValue(skillID, out rolled)) { el = rolled[0]; return true; }
@@ -128,7 +152,11 @@ namespace WolHybridBosses
         internal static bool TryGetShown(string skillID, out ElementType el)
         {
             if (TryGet(skillID, out el)) return true;
-            return !string.IsNullOrEmpty(skillID) && pending.TryGetValue(skillID, out el);
+            string raw;
+            if (string.IsNullOrEmpty(skillID) || !pending.TryGetValue(skillID, out raw)) return false;
+            ElementType? f = PickFirst(raw);
+            if (!f.HasValue) return false; // Pure: IsPure covers it
+            el = f.Value; return true;
         }
 
         // v1.1.9: arcana un-infused at Tomix this run: back to their own element whatever else would apply (this run's
@@ -142,7 +170,8 @@ namespace WolHybridBosses
             if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID) || infused.ContainsKey(skillID)) return false;
             string shuffled;
             if (runPick.TryGetValue(skillID, out shuffled)) return shuffled == InfusionUnlocks.PureRaw;
-            return InfusionUnlocks.SelectedRaw(skillID) == InfusionUnlocks.PureRaw;
+            if (pending.TryGetValue(skillID, out shuffled)) return shuffled == InfusionUnlocks.PureRaw; // v2.3.13: a Pure card on offer
+            return AtHomeChoices && InfusionUnlocks.SelectedRaw(skillID) == InfusionUnlocks.PureRaw;
         }
 
         // v2.1.0: an infused drop / stock element: the Infused stage's pair when on one, else any other element.
@@ -227,19 +256,28 @@ namespace WolHybridBosses
             return "<color=#" + hex + ">" + Name(el) + "-infused:</color> " + (what != null ? what + "  ·  " : "") + bonus;
         }
 
-        internal static void SetPending(string skillID, ElementType el)
+        internal static void SetPending(string skillID, ElementType el) { SetPendingRaw(skillID, Name(el)); }
+
+        // v2.3.13: any version on offer: a single element, a dual pair "A+B" or Pure.
+        internal static void SetPendingRaw(string skillID, string raw)
         {
-            if (string.IsNullOrEmpty(skillID) || infused.ContainsKey(skillID)) return;
-            pending[skillID] = el;
-            Plugin.Log.LogInfo("INFUSION pre-infused " + skillID + " (" + el + ") on offer");
+            if (string.IsNullOrEmpty(skillID) || string.IsNullOrEmpty(raw) || infused.ContainsKey(skillID)) return;
+            pending[skillID] = raw;
+            Plugin.Log.LogInfo("INFUSION pre-infused " + skillID + " (" + InfusionUnlocks.Label(raw) + ") on offer");
         }
 
         internal static void RemovePending(string skillID) { if (skillID != null) pending.Remove(skillID); }
 
         internal static void PickedUp(string skillID)
         {
-            ElementType el;
-            if (!string.IsNullOrEmpty(skillID) && pending.TryGetValue(skillID, out el)) Set(skillID, el);
+            string raw;
+            if (string.IsNullOrEmpty(skillID) || !pending.TryGetValue(skillID, out raw)) return;
+            pending.Remove(skillID);
+            if (raw == InfusionUnlocks.PureRaw) { SetRunPick(skillID, raw); Plugin.Log.LogInfo("INFUSION " + skillID + " picked up Pure"); return; } // v2.3.13
+            ElementType? a = PickFirst(raw), b = PickSecond(raw);
+            if (!a.HasValue) return;
+            Set(skillID, a.Value);
+            if (b.HasValue && Name(b.Value) != Name(a.Value)) SetSecond(skillID, b.Value);
         }
 
         internal static void Clear()
@@ -710,25 +748,87 @@ namespace WolHybridBosses
         }
     }
 
-    // ---------- rare pre-infused drops and stock ----------
+    // ---------- versions on drops and in the merchant's stock ----------
 
-    // A drop rolls once whether it comes infused; LootManager may try several arcana ids before settling, so only
-    // the latest candidate stays pending (the card shows it as it spawns).
+    // v2.3.13: one rarity roll for every arcana that drops or is stocked in a run (the game's own enhanced roll is
+    // separate and still applies): Regular (the rest), Fused (one other element), Dual (two), Pure (only for an arcana
+    // whose Pure version you've unlocked; otherwise its share stays Regular). Infused / Pure stages boost the shares.
+    // Your Tomix choices at home don't enter into it.
+    internal static class VersionRoll
+    {
+        internal enum Tier { Regular, Fused, Dual, Pure }
+        internal static float PriceOf(Tier t) { return t == Tier.Pure ? 1.75f : t == Tier.Dual ? 1.5f : t == Tier.Fused ? 1.25f : 1f; }
+
+        // r: one uniform roll (kept per drop so a re-picked arcana id lands on the same tier). force: never Regular.
+        internal static Tier TierFor(string skillID, float r, bool force)
+        {
+            float boost = InfusedStages.OnStage ? InfusedStages.DropBoost : PureStages.OnStage ? PureStages.DropBoost : 1f;
+            float fused = Plugin.FusedVersionChance.Value * boost, dual = Plugin.DualVersionChance.Value * boost;
+            float pure = InfusionUnlocks.IsPureUnlocked(skillID) ? Plugin.PureVersionChance.Value * boost : 0f;
+            float sum = fused + dual + pure;
+            if (sum <= 0f) return Tier.Regular;
+            float scale = force ? 1f / sum : sum > 0.9f ? 0.9f / sum : 1f; // an elite's drop is always a version; never more than 90% versions
+            fused *= scale; dual *= scale; pure *= scale;
+            if (r < pure) return Tier.Pure;
+            if (r < pure + dual) return Tier.Dual;
+            if (r < pure + dual + fused) return Tier.Fused;
+            return Tier.Regular;
+        }
+
+        // The version itself: an element other than the arcana's own (the Infused stage's pair when on one), a second
+        // different one for a dual.
+        internal static string RawFor(string skillID, Tier t)
+        {
+            if (t == Tier.Regular) return null;
+            if (t == Tier.Pure) return InfusionUnlocks.PureRaw;
+            ElementType a = Infusion.StageOrRandom(skillID);
+            if (t == Tier.Fused) return Infusion.Name(a);
+            for (int i = 0; i < 12; i++)
+            {
+                ElementType b = Infusion.StageOrRandom(skillID);
+                if (Infusion.Name(b) != Infusion.Name(a) && !(IceWater(a) && IceWater(b))) return Infusion.Name(a) + "+" + Infusion.Name(b);
+            }
+            return Infusion.Name(a);
+        }
+
+        static bool IceWater(ElementType e) { string n = Infusion.Name(e); return n == "Water" || n == "Ice"; }
+
+        internal static Tier Roll(string skillID, float r, bool force, out string raw)
+        {
+            Tier t = TierFor(skillID, r, force);
+            raw = RawFor(skillID, t);
+            if (raw == null) t = Tier.Regular;
+            else if (raw.IndexOf('+') < 0 && t == Tier.Dual) t = Tier.Fused;
+            return t;
+        }
+    }
+
+    // A drop rolls once; LootManager may try several arcana ids before settling, so only the latest candidate stays
+    // pending (the card shows it as it spawns).
     [HarmonyPatch(typeof(LootManager), "DropSkill")]
     static class InfusionDropPatch
     {
-        internal static bool infusedDrop;
-        internal static bool ForceNext; // an elite's drop: always infused
+        internal static bool rolling;
+        internal static bool ForceNext; // an elite's drop: always a version
+        internal static float roll;
+        static bool force;
         internal static string candidate;
         static void Prefix(string __2)
         {
-            // v2.1.0: Infused stages: infused drops are more common and take one of the stage's two elements.
-            float chance = Plugin.InfusedDropChance.Value * (InfusedStages.OnStage ? InfusedStages.DropBoost : PureStages.OnStage ? PureStages.DropBoost : 1f);
-            infusedDrop = Plugin.InfusionEnabled.Value && (ForceNext || UnityEngine.Random.value < chance);
+            rolling = Plugin.InfusionEnabled.Value && TomiInfusion.InRun;
+            roll = UnityEngine.Random.value; force = ForceNext;
             candidate = null;
-            if (infusedDrop && !string.IsNullOrEmpty(__2)) { candidate = __2; Infusion.SetPending(__2, Infusion.StageOrRandom(__2)); }
+            if (rolling && !string.IsNullOrEmpty(__2)) Offer(__2);
         }
-        static void Finalizer() { infusedDrop = false; candidate = null; }
+        internal static void Offer(string id)
+        {
+            if (candidate != null) Infusion.RemovePending(candidate);
+            candidate = id;
+            string raw;
+            VersionRoll.Roll(id, roll, force, out raw);
+            if (raw != null) Infusion.SetPendingRaw(id, raw);
+        }
+        static void Finalizer() { rolling = false; candidate = null; force = false; }
     }
 
     [HarmonyPatch(typeof(LootManager), "GetSkillID")]
@@ -736,10 +836,8 @@ namespace WolHybridBosses
     {
         static void Postfix(string __result)
         {
-            if (!InfusionDropPatch.infusedDrop || string.IsNullOrEmpty(__result) || __result == InfusionDropPatch.candidate) return;
-            if (InfusionDropPatch.candidate != null) Infusion.RemovePending(InfusionDropPatch.candidate);
-            InfusionDropPatch.candidate = __result;
-            Infusion.SetPending(__result, Infusion.StageOrRandom(__result));
+            if (!InfusionDropPatch.rolling || string.IsNullOrEmpty(__result) || __result == InfusionDropPatch.candidate) return;
+            InfusionDropPatch.Offer(__result);
         }
     }
 
@@ -751,21 +849,13 @@ namespace WolHybridBosses
         {
             try
             {
-                if (!Plugin.InfusionEnabled.Value || __instance == null || string.IsNullOrEmpty(__instance.skillID) || __instance.signatureOnly) return;
-                // v1.1.1: an arcana you've unlocked infused versions of is often sold as one of them.
-                List<ElementType> mine = InfusionUnlocks.Versions(__instance.skillID);
-                if (mine.Count > 0 && UnityEngine.Random.value < Plugin.UnlockedStockChance.Value)
-                {
-                    ElementType v = mine[UnityEngine.Random.Range(0, mine.Count)];
-                    Infusion.SetPending(__instance.skillID, v);
-                    try { __instance.costStat.AddMod(new NumVarStatMod("HB_Infused", 1.1f, 10, VarStatModType.Multiplicative, false)); } catch (Exception) { }
-                    Traverse.Create(__instance).Method("SetCardSprite").GetValue();
-                    Redescribe(__instance);
-                    return;
-                }
-                if (UnityEngine.Random.value >= Plugin.InfusedStockChance.Value * (InfusedStages.OnStage ? InfusedStages.DropBoost : 1f)) return;
-                Infusion.SetPending(__instance.skillID, Infusion.StageOrRandom(__instance.skillID));
-                try { __instance.costStat.AddMod(new NumVarStatMod("HB_Infused", 1.25f, 10, VarStatModType.Multiplicative, false)); } catch (Exception) { }
+                if (!Plugin.InfusionEnabled.Value || __instance == null || string.IsNullOrEmpty(__instance.skillID) || __instance.signatureOnly || !TomiInfusion.InRun) return;
+                // v2.3.13: the same rarity roll as drops (Regular / Fused / Dual / Pure), priced by rarity.
+                string raw;
+                VersionRoll.Tier tier = VersionRoll.Roll(__instance.skillID, UnityEngine.Random.value, false, out raw);
+                if (raw == null) return;
+                Infusion.SetPendingRaw(__instance.skillID, raw);
+                try { __instance.costStat.AddMod(new NumVarStatMod("HB_Infused", VersionRoll.PriceOf(tier), 10, VarStatModType.Multiplicative, false)); } catch (Exception) { }
                 Traverse.Create(__instance).Method("SetCardSprite").GetValue();
                 Redescribe(__instance);
             }

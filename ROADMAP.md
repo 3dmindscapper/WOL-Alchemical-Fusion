@@ -101,7 +101,7 @@ Expansions are themed updates built on the systems already in place. Each sectio
 - **Team matches:** the biggest arena, a real ally (fights the rivals, the rivals fight it), and all four wizards introduced before anyone moves.
 - **Rival League board** at the Hub's wizard statue (Interact, or F2).
 - **Bounties** as centred cards; **portal labels** under every mod portal.
-- **Nocturne** skips her gem pitch when free. **The merchant** stocks your unlocked infused versions.
+- **Nocturne** skips her gem pitch when free. **Drops and the merchant** roll each arcana's version (v2.3.13): regular 75%, fused 15%, dual 7%, Pure 3% once unlocked (config FusedVersionChance / DualVersionChance / PureVersionChance). Tomix choices only go with the starting loadout.
 - **LegendAPI** is required; WoL Arcanos recommended.
 - **Testing:** Alt+1-6 keys (tournament, team, Alchemist final, Archon final, Archon portal, instakill); with the hotkeys on, nothing unlocks for good.
 - **Fixes:** the final victory after a champion (softlock), Tomi's book in your house, the bounty on the title screen, robe icons in loadouts, red boxes on elite ghosts and after-images.

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.14
+- **No more random run duals.** Runs no longer give an arcana you left original a random dual version (the old 15% roll and its 'Dual versions this run' card). You start exactly as you chose at Tomix; duals come from drops, the merchant, or infusing at Tomix during the run.
+
+## 2.3.13
+- **Versions are a rarity roll.** Every arcana that drops or is sold at the arcana merchant during a run rolls its version, on top of the game's own enhanced roll: regular 75%, fused (one other element) 15%, dual fused 7%, Pure 3% (only once you've unlocked that arcana's Pure version; otherwise it stays regular). Fused costs 25% more at the merchant, dual 50%, Pure 75%. Infused and Pure stages make versions more common; elite drops are always a version. New config: Infusion.FusedVersionChance, DualVersionChance, PureVersionChance (the old InfusedDropChance, InfusedStockChance and UnlockedStockChance are no longer used).
+- **Tomix choices stay with your starting loadout.** The version you pick at home applies to the arcana you start a run with, not to copies you find or buy during the run. A dual or Pure card you pick up becomes that version for the run, and a dual unlocks both of its elements.
+
 ## 2.3.12
 - Release packaging: README notes that test mode puts every mod robe in the wardrobe; refreshed store description. No gameplay changes since 2.3.11.
 

@@ -959,3 +959,14 @@ Cloning the player GameObject and driving it from script failed:
 - **Colours:** every mod robe was registered on colour row 0 (the default red). `RobeWardrobe.AssignColours` (wardrobe load, `Player.EquipOutfit` prefix, once per session) reads the player's wizard `_Palette` (`IntroUI.ReadAll`), takes the robe columns (red on row 0), and gives each robe the vanilla robe row (rows used by vanilla outfits) closest to its target colour (element ramp mid, white, gold, Rubedo), one row each where possible. Log: `ROBES colours (...)`.
 - `MantleRobe`'s unlockCondition now uses `WhiteMantle.Unlocked` (Alt+R aware).
 - 2.3.12: release packaging only (README test-mode robe note, manifest description).
+
+
+## v2.3.13: version rarity roll; Tomix choices only on the starting loadout
+- **VersionRoll** (Infusion.cs): one roll per drop (`InfusionDropPatch` keeps the roll for re-picked ids) and per run stock card (`InfusionStockPatch`, runs only): Pure (config `PureVersionChance` 0.03, only if `InfusionUnlocks.IsPureUnlocked`), Dual (0.07), Fused (0.15), else Regular. Infused / Pure stage `DropBoost` multiplies the shares (capped at 90%); `ForceNext` (elite drops) scales them to 100%. Price ×1.25 / 1.5 / 1.75. `RawFor` uses `StageOrRandom` (two different elements for a dual, never Water+Ice).
+- `pending` now holds a raw version (`Fire`, `Fire+Ice`, `Pure`); `SetPendingRaw`. `PickedUp`: Pure → `SetRunPick`; dual → `Set` + `SetSecond`. `TryGetShown` / `TryGetSecond` / `IsPure` read pending for cards on offer.
+- **Hub choices:** `TryGet` / `TryGetSecond` / `IsPure` read `InfusionUnlocks.Selected*` only at home (`AtHomeChoices` = !`TomiInfusion.InRun`). At run start `RollRunDuals` copies the choices of the starting loadout (`assignedSkills`, falling back to `homeLoadout` noted by BountyBoard at home every 0.5s) into `runPick`; the random run duals only roll for that loadout.
+- Old configs InfusedDropChance / InfusedStockChance / UnlockedStockChance are bound but unused.
+
+
+## v2.3.14: random run duals removed
+- `RollRunDuals` only copies the starting loadout's Tomix choices into `runPick` now; the 15% random dual per original arcana (`RunDualChance`, the 'Dual versions this run' card) is gone. `runDual` stays (always empty) so the lookups compile unchanged.

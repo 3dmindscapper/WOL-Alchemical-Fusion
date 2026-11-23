@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -117,6 +117,7 @@ namespace WolHybridBosses
             if (inHub && sceneNow != lastScene) StartCoroutine(Tomix.BesideTomi()); // v1.1.1: Tomix floats beside Tomi (Hub, your house)
             lastScene = sceneNow;
             if (!inHub && !TomiInfusion.InRun) return; // title screen, loading, PvP...: wait
+            if (inHub) Infusion.NoteHomeLoadout(); // v2.3.13: what the run starts with (Tomix choices go with it)
             if (inHub && !wasInHub)
             {
                 Bounties.Roll();

@@ -15,7 +15,7 @@ namespace WolHybridBosses
     [BepInDependency(MantleRobe.LegendApiGuid, BepInDependency.DependencyFlags.HardDependency)] // v1.1.1: required (the White Mantle robe, later content)
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.3.12";
+        public const string Version = "2.3.14";
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> ElementalGiants;
@@ -56,7 +56,7 @@ namespace WolHybridBosses
         internal static ConfigEntry<bool> NocturneFree, LeagueEnabled; internal static ConfigEntry<int> NocturnePreset; internal static ConfigEntry<float> AlchemistChance, PhilosopherChance, TournamentChance, TeamMatchChance; // v1.1.0 (v2.3.0: PhilosopherChance)
         internal static ConfigEntry<float> EliteChanceMultiplier, EliteInfusedDropChance, TrialChance;
         internal static ConfigEntry<string> InfusionButtons, UnfuseButton;
-        internal static ConfigEntry<float> InfusedDropChance, InfusedStockChance, UnlockedStockChance;
+        internal static ConfigEntry<float> InfusedDropChance, InfusedStockChance, UnlockedStockChance, FusedVersionChance, DualVersionChance, PureVersionChance;
         internal static ConfigEntry<int> ChaosGiantPalette;
         internal static ConfigEntry<float> ChaosEnemyChance;
         internal static ConfigEntry<int> GiantMinElementMoves;
@@ -156,9 +156,12 @@ namespace WolHybridBosses
             TrialChance = Config.Bind("Trials", "Chance", 0.12f, "Chance per stage that a trial portal opens.");
             UnfuseButton = Config.Bind("Infusion", "UnfuseButton", "Skill4", "Controller action that un-infuses the arcana under the cursor in Tomix's spellbook during a run (keyboard: U). It goes back to its original element for the rest of the run.");
             InfusionButtons = Config.Bind("Infusion", "Buttons", "Skill1,Skill2,Skill3", "Controller actions (the game's own input action names) that act as the infuse key [I] in Tomix's spellbook. The spellbook only uses Confirm and Cancel, so the arcana buttons are free. Other names: Interact, EquipMenu, Slide, Skill0..Skill5.");
-            InfusedDropChance = Config.Bind("Infusion", "InfusedDropChance", 0.04f, "Chance that a dropped arcana comes already infused with another element.");
-            InfusedStockChance = Config.Bind("Infusion", "InfusedStockChance", 0.08f, "Chance that an arcana in the merchant's stock is already infused (25% pricier).");
-            UnlockedStockChance = Config.Bind("Infusion", "UnlockedStockChance", 0.5f, "v1.1.1: chance that a merchant arcana you have unlocked infused versions of is sold as one of them (10% pricier).");
+            InfusedDropChance = Config.Bind("Infusion", "InfusedDropChance", 0.04f, "No longer used (v2.3.13: see FusedVersionChance, DualVersionChance, PureVersionChance).");
+            InfusedStockChance = Config.Bind("Infusion", "InfusedStockChance", 0.08f, "No longer used (v2.3.13: see FusedVersionChance, DualVersionChance, PureVersionChance).");
+            UnlockedStockChance = Config.Bind("Infusion", "UnlockedStockChance", 0.5f, "No longer used (v2.3.13: your Tomix choices only apply to your starting loadout).");
+            FusedVersionChance = Config.Bind("Infusion", "FusedVersionChance", 0.15f, "v2.3.13: chance that an arcana dropped or sold in a run is a fused version (one other element; 25% pricier). The rest are regular.");
+            DualVersionChance = Config.Bind("Infusion", "DualVersionChance", 0.07f, "v2.3.13: chance that an arcana dropped or sold in a run is a dual fused version (two other elements; 50% pricier).");
+            PureVersionChance = Config.Bind("Infusion", "PureVersionChance", 0.03f, "v2.3.13: chance that an arcana dropped or sold in a run is Pure, once you have unlocked its Pure version (75% pricier). Otherwise that share stays regular.");
             RadiantHealthDropChance = Config.Bind("StageVariants", "RadiantHealthDrop", 0.15f, "Chance that an enemy on a Radiant stage leaves a health pickup when it dies.");
             ChaosEnemyChance = Config.Bind("ChaosStages", "EnemyChance", 0.5f,
                 "No longer used: on a Chaos / Radiant / Prism stage every humanoid enemy (and some Coffin Knights, Cyclops, blobs and ghouls) takes the variant.");
