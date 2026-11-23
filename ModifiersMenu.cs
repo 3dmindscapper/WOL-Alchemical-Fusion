@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
@@ -95,6 +95,8 @@ namespace WolHybridBosses
                     Toggle("Infusion at Tomix", Plugin.InfusionEnabled),
                     Toggle("Corrupted Council", Plugin.CorruptedCouncil),
                     Toggle("Infused Council", Plugin.InfusedCouncil),
+                    Toggle("Alchemical Rush (Boss Rush)", Plugin.AlchemicalRush), // v2.4.1
+                    Toggle("Hard Work (Hard Mode)", Plugin.HardWork),             // v2.4.1
                     Toggle("Final champions", Plugin.FinalChampions),
                     Toggle("Bounties", Plugin.BountiesEnabled),
                     Toggle("Nocturne's shuffle is free", Plugin.NocturneFree),

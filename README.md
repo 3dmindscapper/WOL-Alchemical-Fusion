@@ -6,17 +6,21 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 
 ### Bosses and enemies
 - **Elemental giants.** Mini-bosses take the element of the stage they're on: its colours, borrowed elemental skills and real player arcana, with an intro card and a boss health bar.
-- **Special mini-bosses.** Sometimes a mini-boss is replaced by one of eleven fights: the **Giant Cyclops**, the **Mimic King**, the **Cyclops Eye Court**, the **Elemental Conclave**, the **Hive Mother**, the **Gravewarden**, the **Golem Gauntlet**, the **Turret Fortress**, the **Summoner Coven**, the **Lancer Phalanx** and the **Archer Volley**. They have armour that breaks into stun phases, and they match the stage's element.
+- **Special mini-bosses.** Sometimes a mini-boss is replaced by one of twelve fights: the **Giant Cyclops**, the **Mimic King**, the **Cyclops Eye Court**, the **Elemental Conclave**, the **Hive Mother**, the **Gravewarden**, the **Golem Gauntlet**, the **Turret Fortress**, the **Summoner Coven**, the **Lancer Phalanx**, the **Archer Volley** and the **Homunculus** (a small copy of you, with your arcana, robe and relics, that divides at half health and leaves an infused arcana, sometimes dual). They have armour that breaks into stun phases, and they match the stage's element.
 - **Elemental enemies.** Coffin Knights, Cyclops, blobs and ghouls get elemental versions on elemental stages, with a burst of their element when they hit you.
 - **Elites.** Twelve traits that change how you fight an enemy: Shielded, Hasted, Splitting, Draining, Blinking, Volatile, Vengeful, Haunting, Anchored, Overcharged, Infused, Thief. Riskier elites drop more gold.
 - **Final champions.** The final room sometimes holds a primordial Archon, the Chaos Sovereign or **the Primordial Alchemist** instead of Sura: an entrance of its own, the whole castle in its colours, spoken lines, a second phase and its own ending.
 - **Azoth, the Philosopher.** The true final boss once the Great Work is complete: the one who finished it first. Empowered Pure arcana of every element, Solve and Coagula phases, and the Philosopher's Stone relic as its reward.
+- **Citrinitas, the Yellowing.** Once the elements are free, the final room sometimes holds the dawn: a gold herald that absorbs every element you hit it with (an orb of that colour joins the ring around it, and that element deals 60% less). Pure arcana shine here. With five absorbed it starts shedding them.
+- **The Shade.** Once you've unlocked a Pure version, a Council fight sometimes has a half-transparent apprentice in the Master's place. Its purple poison pools drain your infusions while you stand in them.
+- **Ouroboros.** Once the elements are free, the third section's Council fight is sometimes the whole Council as one serpent: the members one after another, then the last two together, trading elements.
+- **Game modes.** **Alchemical Rush**: Boss Rush with special mini-bosses, variant / infused / Shade Masters, Ouroboros on the last Council floor, Tomix at the shop and League points for clearing it. **Hard Work**: Hard Mode makes the mod's rolls harder too (tougher rivals, more elites, Chaos stages and special Masters) and pays more (versions 1.5x as likely, +1 League point per win). Both can be turned off in the modifiers menu.
 
 ### Rival wizards
 - A **rival portal** can open in a stage's starting room. Inside is a wizard with its own robe, relics, arcana and signature, who talks back.
 - The **Echo of your last run**: sometimes the rival is your previous run's build, infusions and all.
 - **Rematches**: a beaten rival may return later in the run, tougher, with infused arcana and a chance to drop one.
-- **Tournaments and team matches**: some portals hold three rounds in a row, or a 2-vs-2 with an allied wizard.
+- **Tournaments, team matches and the Rebis**: some portals hold three rounds in a row, a 2-vs-2 with an allied wizard, or **the Rebis**: Sol and Luna, two rivals of opposite elements bound by a tether. Hit one and the other heals, unless you hit both within a moment of each other; when one falls, the other fights on enraged. Beating it pays a chest and a dual arcana of their elements.
 - **Rival League**: each element's rival is a named wizard who remembers your record. Wins earn league points and ranks, and the top rank unlocks the **Grandmaster's Robe** (+30% damage to wizards).
 
 ### Stages

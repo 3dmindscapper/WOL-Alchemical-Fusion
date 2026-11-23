@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -121,7 +121,7 @@ namespace WolHybridBosses
             ElementType second; bool weak;
             ElementType el = Choose(h, info.skillID, out second, out weak);
             info.burnChance = info.slowChance = info.poisonChance = info.shockChance = info.freezeChance = info.chaosChance = 0f;
-            Infusion.SetStatus(info, el, c.chance * (PhilosophersRobe.Worn ? 1f : StatusShare), c.level); // v2.2.0: full chance in the Philosopher's Robe
+            Infusion.SetStatus(info, el, Infusion.Drained ? 0f : c.chance * (PhilosophersRobe.Worn ? 1f : StatusShare), c.level); // v2.3.18: no status in a Shade's pool // v2.2.0: full chance in the Philosopher's Robe
             string rk = Infusion.RampKey(el);
             InfusionAccents.SetHitKey(info, rk);
             if (rk != null && info.skillID != null) lastStruck[info.skillID] = rk;

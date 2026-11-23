@@ -51,6 +51,11 @@ namespace WolHybridBosses
                 else if (Input.GetKeyDown(KeyCode.Alpha0)) PurePack();           // v2.0.0
                 else if (Input.GetKeyDown(KeyCode.P)) { FinalRun.ForcePhilosopher(); Debug.JumpToFinal(); } // v2.3.0: the Philosopher final
                 else if (Input.GetKeyDown(KeyCode.O)) NextPhase(); // v2.3.5
+                else if (Input.GetKeyDown(KeyCode.H)) MinibossFights.TestFight(MinibossFight.Homunculus); // v2.3.16
+                else if (Input.GetKeyDown(KeyCode.B)) RivalEvent.OpenModeHere(RivalMode.Rebis);        // v2.3.16
+                else if (Input.GetKeyDown(KeyCode.S)) { CouncilSpecials.ForceNext = CouncilSpecial.Shade; CouncilCorruption.JumpToCouncil(); }     // v2.3.18: this tier's Council as the Shade
+                else if (Input.GetKeyDown(KeyCode.Y)) { CouncilSpecials.ForceNext = CouncilSpecial.Ouroboros; CouncilCorruption.JumpToCouncil(); } // v2.3.18: this tier's Council as Ouroboros
+                else if (Input.GetKeyDown(KeyCode.C)) { FinalRun.ForceCitrinitas(); Debug.JumpToFinal(); }                                      // v2.3.18: Citrinitas in the final room
                 else if (Input.GetKeyDown(KeyCode.R)) // v2.3.9: every mod robe in the wardrobe, this session
                 {
                     AllRobes = !AllRobes;

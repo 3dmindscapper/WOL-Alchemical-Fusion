@@ -970,3 +970,48 @@ Cloning the player GameObject and driving it from script failed:
 
 ## v2.3.14: random run duals removed
 - `RollRunDuals` only copies the starting loadout's Tomix choices into `runPick` now; the 15% random dual per original arcana (`RunDualChance`, the 'Dual versions this run' card) is gone. `runDual` stays (always empty) so the lookups compile unchanged.
+
+
+## v2.3.15: summoned bodies and Chaos bursts recoloured
+- **InfusedSummons.cs:** `LookKey(skillID)` (Pure/Rubedo, dual `A+B`, single ramp key). `PhantomKnight.Start` postfix (skillCategory Player): `RecolorBody(knight, key, false)`; each knight is `ChaosInst`'d per cast (not pooled), so no restore. Log `INFUSION summon ...`.
+- `ChaosBurst.Spawn` (both overloads; it `Instantiate`s / `ChaosInst`s `ChaosBurst.Prefab`, never the pool): prefix with `InfusedFx.KeyNear(pos)` maps the prefab's particle startColor and retextures it, postfix restores, so only the copy being made changes. Log `INFUSION chaos burst -> ...`.
+- Other Phantom* classes (Archer/Lancer/Mage/Summoner/Orb) are not covered; add them the same way if a player arcana spawns them.
+
+
+## v2.3.16: the Homunculus and the Rebis; special drops keep their versions
+- **Homunculus.cs:** `MinibossFight.Homunculus` (Count 12); `KeyFor` = `Contestant`; `MinibossFights.Begin` calls `Homunculus.Prepare` before Start: `Rivals.Adopt` (new, split out of `Rivals.Spawn`: RivalMarker + rivalIds) with `mk.Echo = EchoRecorder.Snapshot()` (current loadout), tier Medium (Hard from tier 3 / loop 1), `NoChest`. `MinibossRunner.HomunculusFight`: scale 0.8, `Rivals.Intro` (card with its arcana), then the room's mini-boss chest fields, Echo-voice banter. At 50% HP: two `Homunculus.Lesser` (Easy rivals with the same Echo, scale 0.75, NoChest, BossEventEnemy); while any lives the boss gets `SetInvulnerabilityDuration(0.4)` every 0.25s and a pale-green pulsing `_OutlineColor` (`Shimmer`, restored after). Leftover lessers removed on its death. Test: Alt+H (`MinibossFights.TestFight`), also in Ctrl+F5's cycle.
+- **Rebis.cs:** `RivalMode.Rebis` (`RivalWizards.RebisChance` 0.08, not Easy portals). `RivalEvent.RunRebis`: Sol (portal prefix; Prism → random base) and Luna (`Rebis.Opposite`) at the portal tier, NoChest, intro cards, `Rebis.Bind`. `RebisBond` on each; Sol draws a `LineRenderer` tether (Sprites/Default, element colours, bright while the bond heals, faded while both were hit within 2.5s, white pulse on heals). `RebisDamagePatch` (Health.TakeDamage prefix/postfix, Priority.Last): health lost → `Rebis.Wounded`: partner heals 60% unless it was hit within the window; HitFlair on the partner. First to fall → `Rebis.Enrage` the other (+25% speed, `GapMultiplier` ×0.7, ×1.12 scale, card, line). Reward: gold chest + 50% `RebisPrize` (a dual `A+B` pending version of the pair, on an unlocked arcana of neither element). Test: Alt+B.
+- **Drops:** `InfusionDropPatch.Offer` skips ids that already have a pending version (special drops set theirs before DropSkill) and only removes pending versions it set itself (`ours`).
+
+
+## v2.3.17: Homunculus rewards
+- `HomunculusFight`: lesser copies drop 15 + 8/tier gold each when they die; the Homunculus `Gold(h, 2.5f)`, then `Homunculus.Rewards`: a standard chest (`RivalRewards.SpawnChest(.., false, None)`) and `DropSkill` with `InfusionDropPatch.ForceNext` (always a version).
+
+
+## v2.3.18: the Shade, Ouroboros, Citrinitas
+- **CouncilSpecials.cs:** `CouncilSpecialStartPatch` (BossRoomEventHandler.Start postfix, Priority.High, before CouncilRoomStartPatch, which returns early for `CouncilSpecials.Claimed`) picks Ouroboros (tier 2, `InfusedStages.Unlocked`, `Council.OuroborosChance` 0.25) or the Shade (any Pure unlocked, `Council.ShadeChance` 0.15); never with a variant member or in boss rush; `ForceNext` for test keys. Sets `playBossDialog` false. `CouncilSpecialRunner` hides the room's boss every frame (renderers, colliders, bar, invulnerable, disabled), runs the fight once `bossSpawned`, then puts the member into its Dead state so the room's Update plays the outro, chest and exit.
+- **Shade:** `Rivals.Spawn` Hard of the member's prefix (`OwnElement` of the boss ID), NoChest. `Look`: `RecolorBody("Chaos~Pure")` + alpha 0.55 via sr.color and material `_Color`; `ShadeTrail` after-images (EliteGhost.UsePalette + FadeOut). `ShadePools`: every 3.5-5s a casting circle, then `PoisonCircle.Prefab` `Play(at, 2.2, PoisonType.Purple)` for 6s (max 4). Standing in one sets `Infusion.Drained` (TryGet / TryGetSecond return false; Albedo status 0) until 1.5s after stepping out; HUD refreshed with `AnnounceSkillChanged`. Reward `DropVersion`.
+- **Ouroboros.cs:** members from `ChaosBundle.Get("Assets/Prefabs/Bosses/<Id>.prefab")` at the spawn point, HP override share 0.45 (pair 0.4), `ExitIntro`, and after 5s `TransitionToNextState` if still in an Intro state. Coiled at <=6% HP or Dead: `Vanish` (invulnerable, flash, destroy object and its bar). Pair: `OuroborosCoil` sets an `ElementalNeutral` (attack conversion) and recolours from the original palette; swap every 8s; the second member's bar hidden.
+- **Citrinitas.cs:** `FinalRun.Citrinitas` (`Pick`: `InfusedStages.Unlocked` and `FinalBoss.CitrinitasChance` 0.2, prefix Chaos); `RivalMarker.Citrinitas` makes MakeHostile run `Citrinitas.Setup` instead of ArchonLook (`Radiant~Pure` body, gold aura, `CitrinitasCore`). `CitrinitasHitPatch` (TakeDamage prefix Low / postfix High): absorbed element damage x0.4; `Struck` counts hits per element and absorbs at 2 (orb ring of procedural glow sprites + HitFlair sparks, `Radiant~<El>` tint, +1 arcana of it); at 5: `Pure~Radiant`, sheds the oldest every 20s. Arena `Radiant`, board ramp Radiant, phase 2 `Citrinitas, Dawning`, epilogue `The Dawn`, Progress `citrinitas.wins`.
+- Test keys: Alt+S / Alt+Y (`ForceNext` + `JumpToCouncil`), Alt+C (`ForceCitrinitas` + `JumpToFinal`).
+
+
+## v2.3.19: special Council fights finish; Shade drain on hits; persistent epilogue
+- `BossRoomEventHandler.BossOutro` (no dialog) waits until `boss == null` before `bossDespawned` (then the exit portal and chest). The hidden member is disabled, so its own outro never removed it: `CouncilSpecialRunner.Run` now waits for `bossDefeated`, then destroys the member (and its bar).
+- Shade pools: `PoisonCircle.Play` is called again two frames after instantiating (its Start reset it). `ShadeDrainHitPatch` (Health.TakeDamage prefix Low / postfix High): while `Infusion.Drained`, a player hit from an arcana with a version (checked with the drain off) gets its own element (skillsDict), no status, damage / DamageBonus; Pure keeps its element. Player sprite pulses violet while drained (reset on destroy / disable).
+- `ChampionEpilogue.Play` runs through `RivalSpeech.RunPersistent` (the RivalSpeech DontDestroyOnLoad object). `ChampionSpeech.Converse` calls `RivalSpeech.Pulse()` each frame; `RivalSpeech.Update` closes a skippable box and unpauses players if the pulse stops for 1.5s.
+- ROADMAP section 5 regrouped by area.
+
+
+## v2.4.0: release (hotkeys off)
+- Homunculus rewards: gold flask chest, heal 33%, two `ForceNext` versioned drops. Rebis: gold + regular chest, 3 gold piles, guaranteed `RebisPrize` (+50% a second).
+- `Debug.Hotkeys` default stays false; the user's profile cfg was set to false for the release (test mode stops progress saving).
+- ROADMAP: "Game modes" section (Boss Rush / Hard Mode: what the mod does in each today, alignment ideas). Not built.
+
+
+## v2.4.1: game modes; rewards toned down
+- **GameModes.cs:** `BossRush` = `Level.isBossRushMode`; `HardMode` = `GameController.startingDifficulty > 0` (HardRunMod sets it); `AlchemicalRush` / `HardWork` gated by config `GameModes.*`; `HardScale` 1.5.
+- Alchemical Rush: `MinibossSwap.Roll` in boss rush draws `GameModes.NextRushFight` (unused first) at `RushMinibossChance` 0.6 (no scene check, still none with a BossRoomEventHandler). `CouncilSpecials.Pick` → `RushCouncil` (counts Council floors; the 5th is Ouroboros if Unbound; else Shade at ShadeChance x1.5). CouncilRoomStartPatch in a rush: 35% variant (`Variants.RandomVariant`), else 35% infused, else plain. Tomix spawns at the rush shop. `RushVictoryPatch` (FinalBossRoomEventHandler.BossOutro prefix): +5 `league.points`, `rush.clears`. State reset at Hub arrival (`GameModes.ResetRun` from BountyBoard).
+- Hard Work: `ChaosStages.IsChaos` chance, `CouncilInfusion` chance, Shade / Ouroboros chances, `Elites` chance and `VersionRoll` shares x`HardScale`; `RivalEvent.RollTier` one step up; `League.PointsFor` +1. Final champion odds untouched (rolled at Hub arrival, before Hard Mode applies).
+- Homunculus reward: `ShadeFight.RandomVersion(null, 20% dual)` + `ShadeFight.DropVersion` (now internal, returns the id). Rebis: one chest (gold on Hard) + `RebisPrize`.
+- Modifiers menu rows: Alchemical Rush, Hard Work. Glossary entries for both.

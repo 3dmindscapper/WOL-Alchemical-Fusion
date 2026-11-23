@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -140,13 +140,15 @@ namespace WolHybridBosses
             {
                 Entry("Infusion", "At Tomix (beside the arcana merchant in runs): keep one arcana, sacrifice another, and the kept one takes the sacrificed one's element: its damage type, status, +10% damage and colours. U un-infuses for the rest of the run."),
                 Entry("Dual infusion", "From the third section of the castle on, infusing an arcana already infused this run adds a second element. Its casts alternate between the two."),
-                Entry("Versions", "Every infused version you make unlocks for good. In the Hub, Tomix's book picks which version (original, single or dual) each arcana uses in your next run."),
+                Entry("Versions", "Every infused version you make unlocks for good. In the Hub, Tomix's book picks which version (original, single or dual) each arcana you start your next run with. Arcana found or bought in a run roll their own: regular, fused, dual, or (once unlocked) Pure."),
                 Entry("Albedo: Pure versions", "Unlock every element as a version of one arcana and it can be chosen Pure at Tomix: white, and each hit strikes with the enemy's weakest element (its status less often, no flat bonus, no robe bonus; the White Mantle boosts it). In runs it can't be infused but absorbs sacrificed arcana: each absorbed element adds damage and is what it uses against enemies with no weakness."),
                 Entry("Elemental giants", "Mini-bosses take the stage's element: its colours, elemental skills and real player arcana, with an intro card and a health bar."),
-                Entry("Special mini-bosses", "A mini-boss is sometimes one of eleven fights: Giant Cyclops, Mimic King, Eye Court, Elemental Conclave, Hive Mother, Gravewarden, Golem Gauntlet, Turret Fortress, Summoner Coven, Lancer Phalanx, Archer Volley. Break their armour for stun phases."),
+                Entry("Special mini-bosses", "A mini-boss is sometimes one of twelve fights: Giant Cyclops, Mimic King, Eye Court, Elemental Conclave, Hive Mother, Gravewarden, Golem Gauntlet, Turret Fortress, Summoner Coven, Lancer Phalanx, Archer Volley, the Homunculus. Break their armour for stun phases."),
+                Entry("The Homunculus", "A special mini-boss grown from what you carry: a small wizard with your arcana (infusions included), your robe and your relics. At half health it divides into two lesser copies that shield it until both fall (each spills gold). Beaten, it leaves the mini-boss chest and the arcana it was growing: infused with another element (sometimes dual)."),
                 Entry("Elites", "Enemies with a trait and a coloured outline (Shielded, Hasted, Splitting, Draining, Blinking, Volatile, Vengeful, Haunting, Anchored, Overcharged, Infused, Thief). Riskier traits drop more gold."),
                 Entry("Elemental enemies", "On elemental stages Coffin Knights, Cyclops, blobs and ghouls take the element, with a burst of it when they hit you."),
-                Entry("Rival wizards", "A rival portal can open in a stage's starting room: a wizard with a robe, relics, arcana and a signature. Some portals hold a tournament (three rounds) or a 2-vs-2 team match."),
+                Entry("Rival wizards", "A rival portal can open in a stage's starting room: a wizard with a robe, relics, arcana and a signature. Some portals hold a tournament (three rounds), a 2-vs-2 team match, or the Rebis."),
+                Entry("The Rebis", "Sol and Luna, two rivals of opposite elements bound by a tether. Damage to one heals the other unless you hit both within a moment of each other (the tether fades while both are open). When one falls, the other fights on enraged. Beaten: a chest (gold on Hard portals) and a dual arcana of their two elements."),
                 Entry("The Echo", "Sometimes the rival is your previous run's build, infusions and all."),
                 Entry("Rematches", "A beaten rival may come back later in the run, tougher and with infused arcana, and may drop one."),
                 Entry("Rival League", "Each element's rival is a named wizard who remembers your record. Wins earn points and ranks; the top rank unlocks the Grandmaster's Robe."),
@@ -154,14 +156,21 @@ namespace WolHybridBosses
                     ? Entry("Infused stages", "The elements are unbound: a variant stage can be Infused, two elements merged (both icons on the loading board). Its enemies, giants and rival use both elements, alternating attack by attack; drops there lean toward that pair.")
                     : Entry("??? stages", "Beat the Primordial Alchemist's true form (own every Primordial robe) to find out what happens when the elements are freed."),
                 Rubedo.Fused
-                    ? Entry("Pure stages", "The Great Work is complete: a variant stage can be Pure (a mirrored Chaos symbol on the board). Its enemies wield every element, cycling attack by attack; more gold, infused drops twice as common.")
+                    ? Entry("Pure stages", "The Great Work is complete: a variant stage can be Pure (a mirrored Chaos symbol on the board). Its enemies wield every element, cycling attack by attack; more gold, fused, dual and Pure versions more common.")
                     : Entry("Rubedo", Progress.GetBool(InfusedStages.UnlockKey) ? "The Alchemist watches your Pure arcana. Face it with every equipped arcana Pure (signature too) in its own White Mantle, and see what it becomes." : "There is more to the Primordial Alchemist than its true form..."),
                 Rubedo.Fused
                     ? Entry("Azoth, the Philosopher", "The true final boss, once your Great Work is complete: the one who finished it first. Every attack an empowered Pure arcana (crimson, full status, extra damage); Solve at half health, Coagula (the Stone) at 20%. Beating it unlocks the Philosopher's Stone relic (choose it from the relic chest at home to start a run with it; also in the Plaza's shop and runs): one of your arcana is Pure while you carry it. It also unlocks the Philosopher's Robe, if you don't have it yet.")
                     : Entry("???", "Someone is waiting beyond the Great Work."),
                 Entry("Philosopher's Robe", PhilosophersRobe.Unlocked ? "The Great Work's reward (in the wardrobe): your Pure arcana inflict their status at full chance and gain the +10% infusion bonus." : "The Great Work's final reward. Locked."),
+                Entry("The Shade", "Once you've unlocked a Pure version, a Council fight sometimes has the Shade in the Master's place: a half-transparent apprentice of the Master's element. Its purple pools drain your infusions while you stand in them (your arcana cast plain; Pure ones lose their status chance). It leaves the Master's chest and a fused or dual arcana."),
+                Entry("Ouroboros", "Once the elements are free, the third section's Council fight is sometimes the whole Council as one serpent: the members one after another, each coiling away at the end of its share, then the last two together, trading elements every few seconds. A gold chest on top of the Master's."),
+                Entry("Alchemical Rush", "Boss Rush (Sir Goodspeed) with the mod: special mini-bosses on the mini-boss floors (each one before any repeats), Masters that can be variant, infused or the Shade, Ouroboros on the last Council floor once the elements are free, Tomix at the shop, and +5 League points for clearing it. Toggle in the modifiers menu."),
+                Entry("Hard Work", "Hard Mode (Mah-Linda) with the mod: rivals one difficulty step up; elites, Chaos stages, infused Masters, the Shade and Ouroboros 1.5x as likely; fused, dual and Pure drops 1.5x as likely and +1 League point per rival win. Toggle in the modifiers menu."),
                 Entry("Chaos stages", "Some stages turn Chaos: purple tiles, Chaos enemies and giants, better rewards, and that section's Council member corrupted."),
                 Entry("Final champions", "The final room sometimes holds a primordial Archon, the Chaos Sovereign or the Primordial Alchemist instead of Sura, with its own entrance, second phase and ending."),
+                InfusedStages.Unlocked
+                    ? Entry("Citrinitas, the Yellowing", "A gold herald in the final room once the elements are free. Each element you hit it with twice is absorbed (an orb of its colour joins the ring around it) and deals 60% less from then on. Pure arcana keep finding the elements it lacks. With five absorbed it sheds the oldest every 20s.")
+                    : Entry("???", "Something waits at dawn, once the elements are free."),
                 Entry("Primordial robes", "Beat an element's Archon for its robe: its look, and that element's arcana hit harder, cool down faster and inflict their status more often. Own them all for the Alchemist's true form."),
                 Entry("White Mantle", "Beat the Primordial Alchemist: infused and dual arcana hit harder and cool down faster while you wear it."),
                 Entry("Infusion trials", "A trial portal: three waves with all your arcana forced into one element, for a pre-infused reward."),

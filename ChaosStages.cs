@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -47,7 +47,7 @@ namespace WolHybridBosses
 
         internal static bool IsChaos(int tier, int stage)
         {
-            float chance = Plugin.ChaosStageChance.Value;
+            float chance = Plugin.ChaosStageChance.Value * GameModes.HardScale; // v2.4.1: Hard Work
             if (chance <= 0f || stage < 0 || tier < 0) return false;
             if (stage >= RegularStages) return false;
             unchecked

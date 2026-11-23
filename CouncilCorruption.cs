@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -57,7 +57,7 @@ namespace WolHybridBosses
             ElementType? fromStage = InfusedStages.CouncilElement(tier);
             if (fromStage.HasValue && (!own.HasValue || Infusion.Name(own.Value) != Infusion.Name(fromStage.Value))) return fromStage;
             if (tier <= 0) return null;
-            float chance = (tier == 1 ? 0.15f : 0.25f) + (GameController.loopCount >= 1 ? 0.2f : 0f);
+            float chance = ((tier == 1 ? 0.15f : 0.25f) + (GameController.loopCount >= 1 ? 0.2f : 0f)) * GameModes.HardScale; // v2.4.1: Hard Work
             unchecked
             {
                 int h = FinalRun.Seed ^ 0x51f15e;
@@ -822,11 +822,20 @@ namespace WolHybridBosses
             {
                 // The final room derives from this handler: Sura (and the champions) are not Council members.
                 if (__instance is FinalBossRoomEventHandler) return;
+                if (CouncilSpecials.Claimed == __instance) { CouncilCorruption.ForceOnce = false; CouncilCorruption.End(); return; } // v2.3.18: the Shade / Ouroboros took this room
                 bool once = CouncilCorruption.ForceOnce;
                 CouncilCorruption.ForceOnce = false;
                 StageVariant v = CouncilCorruption.CouncilVariant(GameController.tierCount);
                 if (once && v == StageVariant.None && !CouncilCorruption.ForcedInfused) v = StageVariant.Chaos;
                 string bossKey = Traverse.Create(__instance).Field("bossIntroDialogID").GetValue<string>();
+                if (GameModes.AlchemicalRush) // v2.4.1: a rush's Council floor: a variant member, an infused one, or plain
+                {
+                    StageVariant rv = GameModes.RushVariant();
+                    if (rv != StageVariant.None) { CouncilCorruption.Begin(__instance, rv); __instance.gameObject.AddComponent<CouncilCorruptionRunner>().Room = __instance; return; }
+                    if (GameModes.RushInfused()) { CouncilCorruption.BeginInfused(__instance, CouncilCorruption.RandomOtherFor(bossKey)); __instance.gameObject.AddComponent<CouncilCorruptionRunner>().Room = __instance; return; }
+                    CouncilCorruption.End();
+                    return;
+                }
                 if (!Level.isBossRushMode && v == StageVariant.None)
                 {
                     // v0.8.0: no variant member this tier: maybe an infused one.

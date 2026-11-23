@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
@@ -142,6 +142,8 @@ namespace WolHybridBosses
             Plugin.Log.LogInfo("ECHO recorded your current loadout (test): " + r.Arcana.Count + " arcana, robe " + r.Outfit + ", " + r.Relics.Count + " relics");
             IntroUI.Show("Echo recorded", "Your current loadout will wait behind the next rival portal", new Color(0.72f, 0.66f, 0.85f), null, 2.5f);
         }
+
+        internal static EchoRecord Snapshot() { return Note(); } // v2.3.16: the Homunculus copies what you carry now
 
         static EchoRecord Note()
         {

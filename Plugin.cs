@@ -15,7 +15,7 @@ namespace WolHybridBosses
     [BepInDependency(MantleRobe.LegendApiGuid, BepInDependency.DependencyFlags.HardDependency)] // v1.1.1: required (the White Mantle robe, later content)
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.3.14";
+        public const string Version = "2.4.1";
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> ElementalGiants;
@@ -62,7 +62,8 @@ namespace WolHybridBosses
         internal static ConfigEntry<int> GiantMinElementMoves;
         internal static ConfigEntry<bool> BossBars;
         internal static ConfigEntry<bool> ChampionPhases;
-        internal static ConfigEntry<float> ArchonRivalChance;
+        internal static ConfigEntry<float> ArchonRivalChance, RebisChance, ShadeChance, OuroborosChance, CitrinitasChance, RushMinibossChance;
+        internal static ConfigEntry<bool> AlchemicalRush, HardWork; // v2.4.1: the game modes
         internal static ConfigEntry<bool> CorruptedCouncil;
         internal static ConfigEntry<bool> GiantBossBars;
 
@@ -149,6 +150,13 @@ namespace WolHybridBosses
             LeagueEnabled = Config.Bind("RivalWizards", "League", true, "The Rival League: each element's rival is a named wizard who remembers your record; wins give league points and a rank (shown in the Hub) that makes rivals tougher and pays a gold bonus.");
             TournamentChance = Config.Bind("RivalWizards", "TournamentChance", 0.12f, "Chance that a rival portal holds a three-round tournament (one prize at the end) instead of a duel.");
             TeamMatchChance = Config.Bind("RivalWizards", "TeamMatchChance", 0.12f, "Chance that a rival portal holds a team match (you and an allied wizard against two rivals) instead of a duel.");
+            RebisChance = Config.Bind("RivalWizards", "RebisChance", 0.08f, "v2.3.16: chance that a Medium or Hard rival portal holds the Rebis (two bonded rivals of opposite elements: hit one and the other heals, unless you hit both close together) instead of a duel.");
+            ShadeChance = Config.Bind("Council", "ShadeChance", 0.15f, "v2.3.18: once any Pure version is unlocked, chance that a Council fight (with no variant member) has the Shade in the member's place: a half-transparent wizard whose poison pools drain your infusions.");
+            OuroborosChance = Config.Bind("Council", "OuroborosChance", 0.25f, "v2.3.18: once the elements are free, chance that the third section's Council fight is Ouroboros: the members one after another, the last two together trading elements.");
+            AlchemicalRush = Config.Bind("GameModes", "AlchemicalRush", true, "v2.4.1: Boss Rush (Sir Goodspeed) uses the mod: special mini-bosses on the mini-boss floors, variant / infused / Shade Masters, Ouroboros on the last Council floor (once the elements are free), Tomix at the shop, League points for clearing it.");
+            RushMinibossChance = Config.Bind("GameModes", "RushMinibossChance", 0.6f, "v2.4.1: in an Alchemical Rush, chance that a mini-boss floor holds a special mini-boss (each one before any repeats).");
+            HardWork = Config.Bind("GameModes", "HardWork", true, "v2.4.1: Hard Mode (Mah-Linda) leans on the mod too: rival difficulty one step up, elites, variant stages, infused Masters, the Shade and Ouroboros x1.5; fused / dual / Pure drop chances x1.5 and +1 League point per rival win.");
+            CitrinitasChance = Config.Bind("FinalBoss", "CitrinitasChance", 0.2f, "v2.3.18: once the elements are free, chance that a champion final room holds Citrinitas, the herald that absorbs the elements you hit it with.");
             ElitesEnabled = Config.Bind("Elites", "Enabled", true, "Now and then a regular enemy is an elite with one trait (Shielded, Hasted, Splitting, Draining, Blinking, Volatile, Vengeful, Haunting, Anchored, Overcharged, Infused, Thief): a coloured outline, an Elite label, more gold and sometimes an infused arcana. Chance 4% +3% per tier, +4% from the second loop.");
             EliteChanceMultiplier = Config.Bind("Elites", "ChanceMultiplier", 1f, "Multiplies the elite chance (0 turns elites off, 2 doubles them).");
             EliteInfusedDropChance = Config.Bind("Elites", "InfusedDropChance", 0.12f, "Chance that an elite (not an Infused one) drops an arcana that is already infused.");

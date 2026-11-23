@@ -344,47 +344,104 @@ Pure versions are the personal goal (finish an arcana's collection). Infused sta
 
 ## 5. Test hotkeys (config Debug.Hotkeys = true)
 
+Turning the hotkeys on also turns on **test mode**: nothing is saved this session (mod progress files, the game's arcana unlocks, the final Chaos arcana), and every mod robe is in the wardrobe. Most keys work only inside a run. The jumps need a regular stage (not a boss floor).
+
+### Always available (not debug keys)
 | Key | What it does |
 |---|---|
-| F1 (Hub) | Modifiers menu (always available, not a debug key) |
-| F2 (Hub) | Rival League board (also: Interact at the big wizard statue; not a debug key) |
-| F5 | List enemies (log) |
-| Ctrl+F5 | Spawn the next special mini-boss beside you (cycles all eleven) |
-| Alt+F5 | Rematch rival portal beside you |
-| Ctrl+F6 | Trial portal beside you (elements in turn) |
-| Alt+F6 | One step of progress on this run's bounty |
-| Ctrl+F7 | Make the nearest enemy an elite (traits in turn) |
-| Alt+F7 | +500 gold |
-| F8 | Spawn the next giant beside you (ends with the Giant Cyclops) |
-| Ctrl+F8 | Tomi beside you |
-| Alt+F8 | Infusion test pack: unlock a random version of each equipped arcana, then roll Nocturne's shuffle |
-| F10 | Re-roll the nearest giant's element |
-| Ctrl+F10 | Infusion look preview on your own arcana (cycles elements) |
-| Alt+F9 | Rival tournament portal beside you |
-| Alt+F10 | Echo of your last run, beside you |
-| Alt+F11 | Team match portal beside you |
-| Alt+F12 | Jump to the final fight against the Primordial Alchemist |
-| Alt+1 / Alt+2 | Tournament / team match portal beside you (Alt+F9 is often taken by NVIDIA's recorder) |
-| Alt+3 | Jump to the final fight against the Primordial Alchemist |
-| Alt+4 | Jump to the final fight against an Archon (or the Chaos Sovereign) |
-| Alt+5 | Hard rival portal that always holds an Archon |
-| Alt+6 | Instakill on / off (every enemy at 1 HP) |
-| Alt+7 | Every Primordial robe for this session, then the Primordial Alchemist final (its true form) |
-| Alt+0 | Pure pack: every equipped arcana gets every element unlocked and is set Pure (test mode, not saved) |
-| Alt+- | The Unbound Elements on / off for the session (infused stages; Shift+F11 on a stage cycles to Infused) |
-| Alt+= | Rubedo on / off for the session (the Alchemist's fourth phase always on, Pure stages possible; Shift+F11 cycles to Pure) |
-| Alt+P | The Philosopher in the final room (jumps there; from inside a run) |
-| Alt+O | The final champion to just under its next phase (second phase, true form, the Pure Alchemist / Azoth's Coagula); one hit starts it, after the last it's left at 1 HP |
-| Alt+R | Every mod robe unlocked in the wardrobe for the session (on by default with the test hotkeys) |
-| Alt+8 | Dual signature pack (in a run): a dual arcana of each element whose signature you own, as cards around you, with the meter full |
-| Alt+9 | Fill the signature meter |
-| (any, hotkeys on) | Test mode: no unlocks are saved this session (mod progress files, the game's arcana unlocks, the final Chaos arcana) |
-| F11 | Rival portal beside you (cycles elements) |
-| Shift+F11 | Toggle the variant on the current stage |
-| Ctrl+F11 | Skip to the next stage |
+| F1 (Hub) | Modifiers menu |
+| F2 (Hub) | Rival League board (also: Interact at the big wizard statue) |
+
+### Final room (jumps there from a run)
+| Key | Who you fight |
+|---|---|
+| Alt+3 | The Primordial Alchemist |
+| Alt+7 | The Primordial Alchemist with every Primordial robe (its true form) |
+| Alt+4 | An Archon (or the Chaos Sovereign) |
+| Alt+P | Azoth, the Philosopher |
+| Alt+C | Citrinitas, the Yellowing |
+| Ctrl+Shift+F12 | Whatever this run rolled (Sura or a champion) |
+| Alt+O | During a final fight: the champion to just under its next phase (second phase, true form, the Pure Alchemist / Azoth's Coagula); after the last, 1 HP |
+
+### Council (jumps to this section's Council from a regular stage)
+| Key | What it does |
+|---|---|
+| Ctrl+F12 | Jump to the Council fight (its variant if it has one, else Chaos) |
+| Shift+F12 | Cycle the Council mode for every fight (normal / Chaos / Radiant / Prism / Purified / infused) |
+| Alt+S | The Shade in the Master's place |
+| Alt+Y | Ouroboros (normally only the last Council fight, the third section's) |
+
+### Rival portals (open beside you)
+| Key | What it does |
+|---|---|
+| F11 | A rival duel (cycles elements) |
+| Alt+1 | Tournament (Alt+F9 does the same, but NVIDIA's recorder often takes it) |
+| Alt+2 | Team match (also Alt+F11) |
+| Alt+B | The Rebis |
+| Alt+5 | A Hard portal that always holds an Archon |
+| Alt+F5 | A rematch |
+| Alt+F10 | The Echo of your last run |
 | Ctrl+Shift+F11 | Record your current loadout as the Echo |
-| F12 | Final champion test |
-| Ctrl+F12 | Jump to this tier's Council fight |
-| Shift+F12 | Cycle the Council mode (normal / variant / infused) |
-| Ctrl+Shift+F12 | Jump to the final fight |
-| F6 / F7 / F9 / Ctrl+F9 | Developer dumps: palette cycle, nearest enemy, element palettes, arcana visuals |
+
+### Mini-bosses, giants and elites (beside you)
+| Key | What it does |
+|---|---|
+| Ctrl+F5 | The next special mini-boss (cycles all twelve) |
+| Alt+H | The Homunculus |
+| F8 | The next giant (ends with the Giant Cyclops) |
+| F10 | Re-roll the nearest giant's element |
+| Ctrl+F7 | Make the nearest enemy an elite (traits in turn) |
+| Ctrl+F6 | An infusion trial portal (elements in turn) |
+
+### Stages
+| Key | What it does |
+|---|---|
+| Shift+F11 | Cycle this stage's variant (off / Chaos / Radiant / Prism / Infused / Pure) |
+| Ctrl+F11 | Skip to the next stage |
+| Alt+- | The Unbound Elements on / off (Infused stages possible) |
+| Alt+= | Rubedo on / off (the Alchemist's fourth phase always on, Pure stages possible) |
+
+### Infusion, versions and robes
+| Key | What it does |
+|---|---|
+| Alt+0 | Pure pack: every equipped arcana Pure (signature too) |
+| Alt+8 | Dual signature pack: a dual arcana of each element whose signature you own, as cards around you, with the meter full |
+| Alt+9 | Fill the signature meter |
+| Alt+F8 | Infusion pack: a random version unlocked for each equipped arcana, then Nocturne's shuffle |
+| Ctrl+F8 | Tomi beside you |
+| Ctrl+F10 | Infusion look preview on your own arcana (cycles elements) |
+| Alt+R | Every mod robe in the wardrobe on / off (on by default in test mode) |
+
+### Run helpers
+| Key | What it does |
+|---|---|
+| Alt+6 | Instakill on / off (every enemy at 1 HP) |
+| Alt+F7 | +500 gold |
+| Alt+F6 | One step of this run's bounty |
+
+### Developer dumps (log)
+| Key | What it does |
+|---|---|
+| F5 | List the enemies |
+| F6 / F7 / F9 / Ctrl+F9 | Palette cycle, nearest enemy, element palettes, arcana visuals |
+
+### Suggested test order for the newest content
+1. Alt+0 (Pure pack) or Alt+F8 (infusion pack) so you have versions to drain.
+2. Alt+S from a stage: the Shade. Stand in a purple pool: your arcana should hit plain, the HUD icons go back to normal and you pulse violet. Beat it: the Master's chest and the exit appear, plus a fused / dual arcana.
+3. Alt+Y from a stage: Ouroboros. Three members in turn, then two trading elements every 8s. Beat it: a gold chest, the Master's chest, the exit.
+4. Alt+C: Citrinitas. Hit it with two elements twice each: two orbs, two cards. Beat it: its last lines close on their own or with Confirm, then the ending card.
+5. Alt+H: the Homunculus (extra chest and a guaranteed version). Alt+B: the Rebis.
+## Bosses built in v2.3.18
+The Shade (Council replacement, poison pools drain infusions), Citrinitas (final room, absorbs elements, orbiting ring) and Ouroboros (the Council members in turn, the last two trading elements) are in. Check in game: the Shade's transparency and pools, Ouroboros' members leaving their intro (log `OUROBOROS nudged`), Citrinitas' orb ring.
+
+## Game modes: how they meet the mod (Alchemical Rush and Hard Work built in v2.4.1)
+The game has two modes beside normal runs (wiki: Category Game modes): **Boss Rush** (Sir Goodspeed, 10 gems after 3 Council wins: 11 floors, mini-boss and Council member alternating, Sura last, fixed shop rooms around each mini-boss floor) and **Hard Mode** (Mah-Linda, 10 gems: every enemy acts as if on the third floor; Council members chain more attacks).
+
+### Today
+- **Boss Rush:** most of the mod stands down (`Level.isBossRushMode`): no variant stages, no variant / infused Council members, no Shade or Ouroboros, no rival or trial portals, no elites, no special mini-bosses, no Echo recording, no elemental Coffins / Cyclops. Still on: elemental giants on the mini-boss floors, your infusions and Tomix choices (starting loadout), Tomix at Iris' shop, the version roll on drops, the final-champion roll on floor 11, robes.
+- **Hard Mode:** nothing reads it. The game's own harder enemies apply to ours too (giants, coffins, borrowed skills), but the mod's own rolls (rival tiers, Council variants, elites, versions) follow the section, not the mode.
+
+### Built in v2.4.1 (toggles in the modifiers menu; not built: the Boss Rush bounty, the Hard Mode cosmetic, and Citrinitas / Azoth odds in Hard Mode, since the final champion is rolled in the Hub before Hard Mode starts)
+- **Boss Rush, "Alchemical Rush":** the mini-boss floors draw from the special mini-boss pool (each one once, the Homunculus included); the Council floors can be variant, infused or the Shade, and the last Council floor can be Ouroboros once the elements are free; floor 11 rolls the final champions (Citrinitas, Azoth...). Iris sells versions on the rarity roll. A League bonus for clearing it, and a bounty that only appears in Boss Rush.
+- **Hard Mode, "Hard Work":** the mod's rolls lean harder to match: rival tiers one step up, elites x1.5, variant stages and Council variants more likely, the Shade and Ouroboros more likely, Citrinitas / Azoth more likely in the final room. In return the version roll pays more (fused / dual / Pure shares x1.5) and League points +1. A Hard Mode win could count toward a cosmetic (a gilded trim on the Grandmaster's Robe).
+- Main runs stay the main runs: both modes only borrow systems that already exist, with their own toggles in the modifiers menu.

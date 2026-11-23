@@ -28,6 +28,10 @@ namespace WolHybridBosses
 
         // From the third section of the castle (or any later loop) on.
         internal static bool DualAllowed { get { return GameController.tierCount >= 2 || GameController.loopCount >= 1; } }
+        // v2.3.18: the Shade's poison pools: while you stand in one, every infused / dual version is suspended (your
+        // arcana cast plain; Pure ones only lose their status chance). Set by ShadePools.
+        internal static bool Drained;
+
         // v2.3.13: the versions chosen at Tomix apply directly only at home; a run copies them onto its starting loadout.
         static bool AtHomeChoices { get { return !TomiInfusion.InRun; } }
         internal static bool InfusedThisRun(string skillID) { return !string.IsNullOrEmpty(skillID) && infused.ContainsKey(skillID); }
@@ -36,7 +40,7 @@ namespace WolHybridBosses
         internal static bool TryGetSecond(string skillID, out ElementType el)
         {
             el = ElementType.Neutral;
-            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID)) return false;
+            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID) || (Drained && !pending.ContainsKey(skillID))) return false;
             if (second.TryGetValue(skillID, out el)) return true;
             string offered; // v2.3.13: a dual card on offer (drop / shop), not yet picked up
             if (!infused.ContainsKey(skillID) && pending.TryGetValue(skillID, out offered)) { ElementType? o2 = PickSecond(offered); if (o2.HasValue) { el = o2.Value; return true; } return false; }
@@ -137,7 +141,7 @@ namespace WolHybridBosses
         internal static bool TryGet(string skillID, out ElementType el)
         {
             el = ElementType.Neutral;
-            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID)) return false;
+            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID) || Drained) return false;
             if (infused.TryGetValue(skillID, out el)) return true;
             string shuffled;
             if (runPick.TryGetValue(skillID, out shuffled)) { ElementType? f = PickFirst(shuffled); if (f.HasValue) { el = f.Value; return true; } return false; }
@@ -267,6 +271,7 @@ namespace WolHybridBosses
         }
 
         internal static void RemovePending(string skillID) { if (skillID != null) pending.Remove(skillID); }
+        internal static bool HasPending(string skillID) { return skillID != null && pending.ContainsKey(skillID); }
 
         internal static void PickedUp(string skillID)
         {
@@ -762,7 +767,7 @@ namespace WolHybridBosses
         // r: one uniform roll (kept per drop so a re-picked arcana id lands on the same tier). force: never Regular.
         internal static Tier TierFor(string skillID, float r, bool force)
         {
-            float boost = InfusedStages.OnStage ? InfusedStages.DropBoost : PureStages.OnStage ? PureStages.DropBoost : 1f;
+            float boost = (InfusedStages.OnStage ? InfusedStages.DropBoost : PureStages.OnStage ? PureStages.DropBoost : 1f) * GameModes.HardScale; // v2.4.1: Hard Work
             float fused = Plugin.FusedVersionChance.Value * boost, dual = Plugin.DualVersionChance.Value * boost;
             float pure = InfusionUnlocks.IsPureUnlocked(skillID) ? Plugin.PureVersionChance.Value * boost : 0f;
             float sum = fused + dual + pure;
@@ -813,22 +818,25 @@ namespace WolHybridBosses
         internal static float roll;
         static bool force;
         internal static string candidate;
+        static bool ours; // the candidate's pending version is this roll's (not a special drop's own)
         static void Prefix(string __2)
         {
             rolling = Plugin.InfusionEnabled.Value && TomiInfusion.InRun;
             roll = UnityEngine.Random.value; force = ForceNext;
-            candidate = null;
+            candidate = null; ours = false;
             if (rolling && !string.IsNullOrEmpty(__2)) Offer(__2);
         }
         internal static void Offer(string id)
         {
-            if (candidate != null) Infusion.RemovePending(candidate);
-            candidate = id;
+            if (candidate != null && ours) Infusion.RemovePending(candidate);
+            candidate = id; ours = false;
+            // v2.3.16: a special drop (Council chest, rematch, rival or trial reward) already chose its version: keep it.
+            if (Infusion.HasPending(id)) return;
             string raw;
             VersionRoll.Roll(id, roll, force, out raw);
-            if (raw != null) Infusion.SetPendingRaw(id, raw);
+            if (raw != null) { Infusion.SetPendingRaw(id, raw); ours = true; }
         }
-        static void Finalizer() { rolling = false; candidate = null; force = false; }
+        static void Finalizer() { rolling = false; candidate = null; force = false; ours = false; }
     }
 
     [HarmonyPatch(typeof(LootManager), "GetSkillID")]
@@ -898,7 +906,7 @@ namespace WolHybridBosses
             try
             {
                 // v0.9.1: runs only: the Hub's shop already has its own Tomi (this added a second one beside him).
-                if (!Plugin.InfusionEnabled.Value || __instance == null || Level.isBossRushMode || !TomiInfusion.InRun) return;
+                if (!Plugin.InfusionEnabled.Value || __instance == null || (Level.isBossRushMode && !GameModes.AlchemicalRush) || !TomiInfusion.InRun) return; // v2.4.1: Tomix at Iris in a rush
                 int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode() ^ (GameController.tierCount * 131 + GameController.stageCount * 17);
                 if (scene == lastScene) return;
                 lastScene = scene;

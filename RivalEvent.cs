@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -14,7 +14,7 @@ namespace WolHybridBosses
     // (floor, walls, pits, decorations and checkpoints under the room's own transform), so it all happens in the same
     // scene: nothing reloads and the stage's progress is untouched. Checkpoints (safe floor spots) place the arrival
     // point and the rival.
-    internal enum RivalMode { Duel, Tournament, Team } // v1.1.0
+    internal enum RivalMode { Duel, Tournament, Team, Rebis } // v1.1.0 (v2.3.16: the Rebis)
 
     internal class RivalEvent : MonoBehaviour
     {
@@ -123,6 +123,7 @@ namespace WolHybridBosses
                 float r = UnityEngine.Random.value;
                 if (r < Plugin.TournamentChance.Value) ev.mode = RivalMode.Tournament;
                 else if (r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value) ev.mode = RivalMode.Team;
+                else if (ev.tier != RivalTier.Easy && r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value + Plugin.RebisChance.Value) ev.mode = RivalMode.Rebis; // v2.3.16
             }
             if (!ev.Build()) { Destroy(go); return; }
             Current = ev;
@@ -132,6 +133,8 @@ namespace WolHybridBosses
                     IntroUI.Show("A rival tournament has opened", "In the starting room  ·  three rounds, one prize", TournamentColor, null, AnnounceSeconds);
                 else if (ev.mode == RivalMode.Team)
                     IntroUI.Show("A team match has opened", "In the starting room  ·  you and an ally against two rivals", TeamColor, null, AnnounceSeconds);
+                else if (ev.mode == RivalMode.Rebis)
+                    IntroUI.Show("The Rebis has opened a portal", "In the starting room  ·  two wizards bound as one", Rebis.Colour, null, AnnounceSeconds);
                 else if (ev.grudge != null)
                     IntroUI.Show("A rival wants a rematch", "In the starting room  ·  " + ElementalGiants.ElementColorName(prefix) + " rival  ·  " + ev.tier + "  ·  some of its arcana infused", ElementalGiants.ElementColor(prefix), null, AnnounceSeconds);
                 else if (ev.echo)
@@ -153,7 +156,7 @@ namespace WolHybridBosses
                 return false;
             }
             arenaArrival = Central(arenaRoom, arenaSpots);
-            entrance = MakePortal(entrancePos, arenaArrival, mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : echo ? EchoColor : ElementalGiants.ElementColor(prefix));
+            entrance = MakePortal(entrancePos, arenaArrival, mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix));
             if (entrance != null)
             {
                 RivalPortal rp = entrance.AddComponent<RivalPortal>();
@@ -161,9 +164,10 @@ namespace WolHybridBosses
                 rp.Tier = tier;
                 rp.IsEcho = echo;
                 // v1.1.1: what's behind it, under the portal.
-                Color lc = mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : echo ? EchoColor : ElementalGiants.ElementColor(prefix);
+                Color lc = mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix);
                 string lt = mode == RivalMode.Tournament ? "Rival tournament  ·  3 rounds"
                     : mode == RivalMode.Team ? "Team match  ·  2 vs 2"
+                    : mode == RivalMode.Rebis ? "The Rebis  ·  " + tier
                     : echo ? "Echo of your last run"
                     : grudge != null ? "Rematch  ·  " + ElementalGiants.ElementColorName(prefix) + " rival  ·  " + tier
                     : forceArchon ? "Archon  ·  " + ElementalGiants.ElementColorName(prefix)
@@ -572,7 +576,9 @@ namespace WolHybridBosses
             int easy = atLeastMedium ? 0 : w[0];
             int hard = w[2] + League.HardWeightBonus; // v1.1.0: league rank makes Hard rivals likelier
             int roll = UnityEngine.Random.Range(0, easy + w[1] + hard);
-            return roll < easy ? RivalTier.Easy : roll < easy + w[1] ? RivalTier.Medium : RivalTier.Hard;
+            RivalTier t = roll < easy ? RivalTier.Easy : roll < easy + w[1] ? RivalTier.Medium : RivalTier.Hard;
+            if (GameModes.HardWork && t != RivalTier.Hard) t = t == RivalTier.Easy ? RivalTier.Medium : RivalTier.Hard; // v2.4.1: one step up
+            return t;
         }
 
         // The Echo is at least Medium (it's your own build).
@@ -607,6 +613,7 @@ namespace WolHybridBosses
             if (entrance != null) Destroy(entrance); // one fight per portal
             if (mode == RivalMode.Tournament) { yield return StartCoroutine(RunTournament()); if (!PlayerDown()) OpenWayBack(); yield break; }
             if (mode == RivalMode.Team) { yield return StartCoroutine(RunTeam()); if (!PlayerDown()) OpenWayBack(); yield break; }
+            if (mode == RivalMode.Rebis) { yield return StartCoroutine(RunRebis()); if (!PlayerDown()) OpenWayBack(); yield break; } // v2.3.16
 
             // The Hard portal sometimes holds an Archon (a final champion, with its half-health phase) instead.
             bool archon = forceArchon || (!echo && grudge == null && tier == RivalTier.Hard && UnityEngine.Random.value < Plugin.ArchonRivalChance.Value);
@@ -793,6 +800,69 @@ namespace WolHybridBosses
             Infusion.SetPending(id, el);
             try { LootManager.DropSkill(at, 1, id, 0f, 0f, null, false, false); } catch (Exception) { return null; }
             return "a " + Infusion.Name(el) + "-infused " + IntroUI.SkillName(id);
+        }
+
+        // v2.3.16 The Rebis: Sol and Luna, two rivals of opposite elements at the portal's difficulty, bound (Rebis.cs).
+        IEnumerator RunRebis()
+        {
+            string sp = prefix == "Prism" ? ElementalGiants.Prefixes[UnityEngine.Random.Range(0, ElementalGiants.Prefixes.Length)] : prefix;
+            string lp = Rebis.Opposite(sp);
+            Enemy sol = Rivals.Spawn(RivalSpot(new Vector2(-2.5f, 7f)), sp, tier);
+            Enemy luna = Rivals.Spawn(RivalSpot(new Vector2(2.5f, 7f)), lp, tier);
+            foreach (Enemy r in new[] { sol, luna }) { RivalMarker mk = r != null ? r.GetComponent<RivalMarker>() : null; if (mk != null) mk.NoChest = true; }
+            if (sol != null) rival = sol;
+            yield return null; // their Start + hostile setup
+            yield return null;
+            if (sol != null) sol.enabled = false;
+            if (luna != null) luna.enabled = false;
+            string nameS = Rebis.SolName(sp), nameL = Rebis.LunaName(lp);
+            IntroUI.Show("The Rebis", "Sol and Luna, two wizards bound as one  ·  strike one and the other heals  ·  hit both together", Rebis.Colour, null, 3.5f);
+            yield return new WaitForSeconds(3.5f);
+            if (sol != null) { float d = Rivals.IntroCard(sol, nameS, "The Rebis  ·  " + tier + "  ·  bound to Luna", Plugin.RivalIntroSeconds.Value + 2f); yield return new WaitForSeconds(d); }
+            if (luna != null) { float d = Rivals.IntroCard(luna, nameL, "The Rebis  ·  " + tier + "  ·  bound to Sol", 0f); yield return new WaitForSeconds(d); }
+            Rebis.Bind(sol, luna);
+            IntroUI.Show("Fight!", "Hit both within a moment of each other, or the other heals", Rebis.Colour, null, 2f);
+            Rivals.Release(sol, nameS);
+            Rivals.Release(luna, nameL);
+            RivalSpeech.Say("The Rebis", Rebis.Greet(), Rebis.Colour);
+            AddBanter(sol, sp, nameS, ElementalGiants.ElementColor(sp));
+            AddBanter(luna, lp, nameL, ElementalGiants.ElementColor(lp));
+            bool torn = false;
+            while (Alive(sol) || Alive(luna))
+            {
+                if (PlayerDown()) yield break;
+                if (!torn && (Alive(sol) != Alive(luna)))
+                {
+                    torn = true;
+                    if (Alive(sol)) Rebis.Enrage(sol, nameS); else Rebis.Enrage(luna, nameL);
+                }
+                yield return new WaitForSeconds(0.25f);
+            }
+            Bounties.Report(BountyKind.Rival, null);
+            Vector2 prize = arenaArrival + new Vector2(0f, 2f);
+            // v2.4.1: one chest (gold on Hard portals) and always a dual arcana of their two elements.
+            RivalRewards.SpawnChest(prize, tier == RivalTier.Hard, StageVariant.None);
+            string arcana = RebisPrize(prize + new Vector2(2.5f, 0f), sp, lp);
+            IntroUI.Show("The Rebis is undone", (tier == RivalTier.Hard ? "A gold chest" : "A chest") + (arcana != null ? "  ·  " + arcana : ""), Rebis.Colour, null, 4f);
+            Plugin.Log.LogInfo("REBIS defeated" + (arcana != null ? " (prize " + arcana + ")" : ""));
+        }
+
+        // A dual version of the pair's elements, on an arcana you've unlocked and don't hold (of neither element).
+        static string RebisPrize(Vector2 at, string a, string b)
+        {
+            ElementType? oa = Rebis.ElementOf(a), ob = Rebis.ElementOf(b);
+            if (!oa.HasValue || !ob.HasValue) return PrizeArcana(at);
+            ElementType ea = oa.Value, eb = ob.Value;
+            HashSet<string> held = TomiInfusion.HeldIds();
+            List<string> ids = new List<string>();
+            foreach (ArcanaDef d in ArcanaCatalog.Pool("Chaos"))
+                if (d.Port == ArcanosPort.None && !d.Basic && d.Element != a && d.Element != b && !held.Contains(d.SkillID) && ArcanosBridge.Unlocked(d.SkillID) && !ids.Contains(d.SkillID)) ids.Add(d.SkillID);
+            if (ids.Count == 0) return PrizeArcana(at);
+            string id = ids[UnityEngine.Random.Range(0, ids.Count)];
+            string raw = Infusion.Name(ea) + "+" + Infusion.Name(eb);
+            Infusion.SetPendingRaw(id, raw);
+            try { LootManager.DropSkill(at, 1, id, 0f, 0f, null, false, false); } catch (Exception) { return null; }
+            return "a " + Infusion.Name(ea) + " / " + Infusion.Name(eb) + " dual " + IntroUI.SkillName(id);
         }
 
         static readonly string[] AllyHello = { "Stay close, I'll cover you!", "Two on two? I like those odds.", "Let's show them how it's done!" };

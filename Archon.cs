@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -113,6 +113,7 @@ namespace WolHybridBosses
         {
             if (lines == null || lines.Count == 0) yield break;
             RivalSpeech.Skippable = true;
+            RivalSpeech.Pulse();
             try { GameController.PauseAllPlayers(true); } catch (Exception) { }
             foreach (string l in lines)
             {
@@ -121,6 +122,7 @@ namespace WolHybridBosses
                 yield return null;
                 while (Time.unscaledTime - start < auto)
                 {
+                    RivalSpeech.Pulse();
                     if (Time.unscaledTime - start > 0.2f && Advance())
                     {
                         if (!RivalSpeech.FullyShown) RivalSpeech.ShowAll();
@@ -182,9 +184,11 @@ namespace WolHybridBosses
             while (IntroUI.Busy && wait < 10f) { wait += 0.25f; yield return new WaitForSeconds(0.25f); }
             yield return new WaitForSeconds(1f);
             bool philosopher = FinalRun.Philosopher; // v2.3.0
-            Color colour = philosopher ? Philosopher.Colour : alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix);
+            bool citrinitas = FinalRun.Citrinitas; // v2.3.18
+            Color colour = philosopher ? Philosopher.Colour : citrinitas ? Citrinitas.Colour : alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix);
             string[] last;
             if (philosopher) last = Philosopher.Last;
+            else if (citrinitas) last = Citrinitas.Last;
             else if (alchemist)
             {
                 last = AlchemistLast;
@@ -197,9 +201,10 @@ namespace WolHybridBosses
             yield return ChampionSpeech.Converse(title, new List<string>(last), colour); // v1.1.1: skippable, everyone paused
             string ending;
             if (philosopher) ending = "Lapis Philosophorum";
+            else if (citrinitas) ending = "The Dawn";
             else if (alchemist) ending = Rubedo.JustFused ? "True Fusion" : InfusedStages.JustUnlocked ? "The Unbound Elements" : "The Primordial Return";
             else if (!Endings.TryGetValue(prefix ?? "", out ending)) ending = "The Element Returns";
-            IntroUI.Show("Ending: " + ending, alchemist ? "The essence of every element lives on in you" : "Sura's throne stays empty  ·  " + title + " has returned to its element", colour, null, 6f);
+            IntroUI.Show("Ending: " + ending, citrinitas ? "The dawn has passed through you  ·  the red is next" : alchemist ? "The essence of every element lives on in you" : "Sura's throne stays empty  ·  " + title + " has returned to its element", colour, null, 6f);
             Plugin.Log.LogInfo("FINAL epilogue: " + ending);
         }
     }

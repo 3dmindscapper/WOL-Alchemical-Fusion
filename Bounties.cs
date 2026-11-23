@@ -124,6 +124,7 @@ namespace WolHybridBosses
                 if (Bounties.Active) Announce("Bounty for your next run", Bounties.Text + "  ·  reward " + Reward + " gold", 2.5f, 6f); // v1.1.1
                 Grudges.EndRun();
                 Infusion.ClearRunDuals(); // v0.9.18
+                GameModes.ResetRun();       // v2.4.1
                 InfusedStages.JustUnlocked = false;
                 InfusedStages.AnnounceIfNew(); // v2.1.0
                 Rubedo.JustFused = false;

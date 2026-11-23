@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -121,6 +121,14 @@ namespace WolHybridBosses
         {
             Enemy e = Enemy.Spawn("Contestant", pos, null, true, false, false, false, false);
             if (e == null) { Plugin.Log.LogWarning("RIVAL spawn failed (no Contestant prefab)"); return null; }
+            Adopt(e, prefix, tier, arenaArchon);
+            return e;
+        }
+
+        // v2.3.16: a Contestant the game spawned itself (the Homunculus replaces a giant) becomes a rival: set before
+        // its Start, like Spawn does.
+        internal static RivalMarker Adopt(Enemy e, string prefix, RivalTier tier, bool arenaArchon = false)
+        {
             ElementType el;
             if (ElementalGiants.TryGetElement(e, prefix, out el)) e.element = el; // InitElement (in Start) picks the palette from this
             RivalMarker mk = e.gameObject.AddComponent<RivalMarker>();
@@ -128,7 +136,7 @@ namespace WolHybridBosses
             mk.Tier = tier;
             mk.ArenaArchon = arenaArchon;
             rivalIds.Add(e.GetInstanceID());
-            return e;
+            return mk;
         }
 
         // Undo Contestant.Start's ally setup so it fights the player.
@@ -250,6 +258,7 @@ namespace WolHybridBosses
             // v0.9.21: holder-only relics run for real in the rival's own inventory (after its stats and HP are set).
             RivalLoadout.EquipReal(e, mk.RelicIDs);
             if (mk.Alchemist) WhiteAlchemist.Setup(e); // v1.1.0: white body and aura (after its robe colour)
+            else if (mk.Citrinitas) WolHybridBosses.Citrinitas.Setup(e); // v2.3.18: gold and white, adapting
             else if (mk.Tier == RivalTier.Final && mk.Echo == null) ArchonLook.Setup(e, mk.Prefix); // v1.1.1: a primordial Archon
 
             Plugin.Log.LogInfo("RIVAL " + mk.Prefix + " pool: " + pool.Count + " arcana, basic " + (mk.Basic != null ? mk.Basic.SkillID : "none")
@@ -450,6 +459,7 @@ namespace WolHybridBosses
         public bool ArenaArchon;         // a champion from a rival arena's Hard portal (not replacing Sura)
         public bool Alchemist;           // v1.1.0: the White Alchemist (final champion)
         public bool Philosopher;         // v2.3.0: the Philosopher (the true final boss)
+        public bool Citrinitas;          // v2.3.18: Citrinitas, the Yellowing (final champion)
         public bool NoChest;             // v1.1.0: no chest of its own (tournament rounds; the tournament pays at the end)
         public LeagueRival League;       // v1.1.0: a named league rival
         public RivalBonus Bonus = new RivalBonus();

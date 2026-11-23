@@ -1,5 +1,44 @@
 # Changelog
 
+## 2.4.1
+- **Alchemical Rush (Boss Rush).** Boss Rush now uses the mod: each mini-boss floor holds a special mini-boss 60% of the time (every fight once before any repeats), each Council floor can be a variant Master, an infused Master or the Shade, and the last Council floor is Ouroboros once the elements are free. Tomix comes to the shop, the final floor rolls the final champions, and clearing the rush gives +5 League points.
+- **Hard Work (Hard Mode).** With Hard Mode on, rivals roll one difficulty step up; elites, Chaos stages, infused Masters, the Shade and Ouroboros are 1.5x as likely; fused, dual and Pure drops are 1.5x as likely; rival wins give +1 League point.
+- Both modes can be turned off in the modifiers menu (config GameModes).
+- **Rewards toned down:** the Homunculus leaves the mini-boss chest and one infused arcana (20% dual); no extra chest, heal or second arcana, gold back to 1.4x. The Rebis leaves one chest (gold on Hard portals) and its dual arcana; no extra chest or gold piles.
+
+## 2.4.0
+The bosses update, rolled up for release (2.3.16 to 2.3.19 below): the Homunculus, the Rebis, the Shade, Ouroboros and Citrinitas, the version rarity roll, robes in the wardrobe with their own colours.
+- **The Homunculus pays more:** its flask is now a gold chest and restores a third of your health, and it leaves two arcana that are always fused, dual or Pure versions (on top of the mini-boss chest and 2.5x gold).
+- **The Rebis pays more:** a gold chest and a regular chest, a pile of gold, and always a dual arcana of its two elements (half the time a second one).
+- Test hotkeys are off by default (config Debug.Hotkeys); with them off, progress saves normally.
+
+## 2.3.19
+- **Fix: beating the Shade (or Ouroboros) now opens the chest and the exit.** The room waited for the hidden Master to walk off on its own, which it never did; it now leaves as soon as the victory is declared.
+- **Fix: the Shade's pools work.** They stay visible for their full 6 seconds, and standing in one really drains your infusions: hits from infused and dual arcana land plain (their own element, no status, no infusion bonus), Pure arcana lose their status, the HUD icons go back to normal and you pulse violet until you step out.
+- **Fix: Citrinitas' last line no longer stays on screen.** The champions' farewell runs on a persistent object now (the room's ending could stop it partway), and any conversation that stops early closes its box and unpauses you.
+- Ouroboros stays on the last Council fight (the third section's) in normal play; Alt+Y sends you to the current section's Council for testing.
+- The test hotkey list (ROADMAP) is reorganized by area, with a suggested order for testing the newest bosses.
+
+## 2.3.18
+- **New boss: the Shade.** Once you've unlocked a Pure version, a Council fight sometimes (15%, config Council.ShadeChance) has a half-transparent, dark violet apprentice of the Master's element in the Master's place, trailing after-images. Every few seconds a purple poison pool (the game's own) opens under you; while you stand in it, your infused and dual arcana cast plain (icons back to normal) and Pure arcana lose their status chance, until a moment after you step out. Reward: the Master's chest plus a fused or dual arcana of its element.
+- **New boss: Ouroboros.** Once the elements are free, the third section's Council fight is sometimes (25%, config Council.OuroborosChance) the whole Council as one serpent: three members one after another, each coiling away at the end of its share of health, then the last two together, swapping elements every 8s with a burst of both colours. Reward: a gold chest on top of the Master's.
+- **New final champion: Citrinitas, the Yellowing.** Once the elements are free, a champion final room sometimes (20%, config FinalBoss.CitrinitasChance) holds a gold and white herald. Every element you hit it with twice is absorbed: a card, a pulse, an orb of that colour joins the ring circling it, its body takes a touch of that colour, it gains an arcana of that element, and that element deals 60% less to it. With five absorbed it turns white-gold and sheds the oldest every 20s. Its own entrance, second phase (Dawning), lines and ending (The Dawn).
+- Glossary entries for all three. Test keys: Alt+S (Shade), Alt+Y (Ouroboros) jump to this section's Council from a regular stage; Alt+C jumps to Citrinitas in the final room.
+
+## 2.3.17
+- **The Homunculus pays better.** Besides the mini-boss chest, it now drops 2.5x the gold (was 1.4x), its flask (a second, regular chest) and an arcana that is always a fused, dual or Pure version. Each lesser copy spills gold when it falls.
+
+## 2.3.16
+- **New special mini-boss: the Homunculus.** Grown from what you carry: a small wizard with your equipped arcana (infusions included), your robe and your relics. At half health it divides into two lesser copies that shield it until both fall. It drops the mini-boss chest.
+- **New rival portal encounter: the Rebis.** Sol and Luna, two rivals of opposite elements (Fire and Water, Earth and Wind, Thunder and Chaos) bound by a tether in both their colours. Damage to one heals the other unless you hit both within a moment of each other; the tether fades while both are open. When one falls, the other fights on enraged. Reward: a gold chest, and half the time a dual arcana of their two elements. Medium and Hard portals only (config RivalWizards.RebisChance, 8%).
+- **Fix:** the new version roll no longer overwrites versions that special drops chose on purpose (Council chests, rematch, rival and trial rewards).
+- Glossary at the wizard statue: entries for the Homunculus and the Rebis; the Versions and Pure stages entries describe the new rarity roll.
+- Test keys: Alt+H spawns the Homunculus beside you, Alt+B opens a Rebis portal.
+
+## 2.3.15
+- **Summoned bodies take the version's colours.** Phantom Brigade's knights stayed purple on infused, dual and Pure versions; they're now recoloured to the arcana's version when they appear.
+- **Chaos bursts take the version's colours.** The dark puff many Chaos arcana spawn (Phantom Brigade's arrival, Chaos dashes, Chaos weapons) wasn't recoloured because the game creates it outside its effect pool; it now takes the infused or Pure look near your cast.
+
 ## 2.3.14
 - **No more random run duals.** Runs no longer give an arcana you left original a random dual version (the old 15% roll and its 'Dual versions this run' card). You start exactly as you chose at Tomix; duals come from drops, the merchant, or infusing at Tomix during the run.
 

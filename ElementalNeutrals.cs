@@ -331,12 +331,24 @@ namespace WolHybridBosses
         internal static string Roll(string key)
         {
             if (Pending.HasValue || GiantCyclops.Pending || key == null || !Giants.Contains(key)) return null;
-            if (!Plugin.BossFightsEnabled.Value || Plugin.MinibossFightChance.Value <= 0f || Level.isBossRushMode) return null;
-            string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name ?? "";
-            if (scene == "Hub" || scene == "Tutorial" || scene.Contains("BossLevel") || scene.Contains("PvP")) return null;
-            if (UnityEngine.Object.FindObjectOfType<BossRoomEventHandler>() != null) return null;
-            if (UnityEngine.Random.value >= Plugin.MinibossFightChance.Value) return null;
-            MinibossFight f = (MinibossFight)UnityEngine.Random.Range(0, MinibossFights.Count);
+            if (!Plugin.BossFightsEnabled.Value) return null;
+            MinibossFight f;
+            if (Level.isBossRushMode)
+            {
+                // v2.4.1: an Alchemical Rush's mini-boss floors draw from the pool, each fight once before any repeats.
+                if (!GameModes.AlchemicalRush || UnityEngine.Object.FindObjectOfType<BossRoomEventHandler>() != null) return null;
+                if (UnityEngine.Random.value >= Plugin.RushMinibossChance.Value) return null;
+                f = GameModes.NextRushFight();
+            }
+            else
+            {
+                if (Plugin.MinibossFightChance.Value <= 0f) return null;
+                string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name ?? "";
+                if (scene == "Hub" || scene == "Tutorial" || scene.Contains("BossLevel") || scene.Contains("PvP")) return null;
+                if (UnityEngine.Object.FindObjectOfType<BossRoomEventHandler>() != null) return null;
+                if (UnityEngine.Random.value >= Plugin.MinibossFightChance.Value) return null;
+                f = (MinibossFight)UnityEngine.Random.Range(0, MinibossFights.Count);
+            }
             Pending = f;
             string to = MinibossFights.KeyFor(f);
             Plugin.Log.LogInfo("MINIBOSS spawn " + key + " becomes " + MinibossFights.Title(f) + " (" + to + ")");

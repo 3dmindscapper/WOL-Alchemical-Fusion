@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -55,7 +55,7 @@ namespace WolHybridBosses
         static int PointsFor(RivalTier t, bool tournament)
         {
             int p = t == RivalTier.Easy ? 1 : t == RivalTier.Medium ? 2 : t == RivalTier.Hard ? 3 : 4;
-            return p + (tournament ? 1 : 0);
+            return p + (tournament ? 1 : 0) + (GameModes.HardWork ? 1 : 0); // v2.4.1: Hard Work
         }
 
         // You won: record, points, gold bonus by rank, a card when you rank up.

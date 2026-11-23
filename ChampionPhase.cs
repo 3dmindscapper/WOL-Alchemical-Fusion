@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -44,7 +44,7 @@ namespace WolHybridBosses
             if (owner.movement != null) owner.movement.EndMovement();
             if (owner.health != null) owner.health.SetInvulnerabilityDuration(FreezeSeconds + 1f, false);
             try { CameraController.ShakeCamera(2f, true); } catch (Exception) { }
-            Burst(owner, mk.Philosopher ? Philosopher.Colour : mk.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(mk.Prefix));
+            Burst(owner, mk.Philosopher ? Philosopher.Colour : mk.Citrinitas ? Citrinitas.Colour : mk.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(mk.Prefix));
 
             string second = null;
             List<ArcanaDef> gained;
@@ -55,6 +55,13 @@ namespace WolHybridBosses
                 gained = Rivals.PickVaried(Others(ArcanaCatalog.Pool("Chaos")), 2, true);
                 newTitle = WhiteAlchemist.Name + ", Transmuted";
                 mk.GapMultiplier = 0.7f;
+            }
+            else if (mk.Citrinitas)
+            {
+                // v2.3.18: Citrinitas brightens: 2 more arcana of any element, faster casts (it keeps what it absorbed).
+                gained = Rivals.PickVaried(Others(ArcanaCatalog.Pool("Chaos")), 2, true);
+                newTitle = Citrinitas.Short + ", Dawning";
+                mk.GapMultiplier = 0.75f;
             }
             else if (mk.Philosopher)
             {

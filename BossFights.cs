@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -17,13 +17,13 @@ namespace WolHybridBosses
     // The enemy the game gets back from its spawn is the one that has to die last (the Conclave's Archon waits
     // hidden while the other four fight), so the room's mini-boss logic still works. Each drops the mini-boss chest.
     // Ctrl+F5 spawns the next one beside you.
-    internal enum MinibossFight { GiantCyclops, MimicKing, EyeCourt, Conclave, HiveMother, Gravewarden, GolemGauntlet, TurretFortress, SummonerCoven, LancerPhalanx, ArcherVolley }
+    internal enum MinibossFight { GiantCyclops, MimicKing, EyeCourt, Conclave, HiveMother, Gravewarden, GolemGauntlet, TurretFortress, SummonerCoven, LancerPhalanx, ArcherVolley, Homunculus }
 
     internal static class MinibossFights
     {
         static readonly string[] Zoners = { "FlameZoneEnemy", "FrostZoneEnemy", "EarthZoneEnemy", "WindZoneEnemy", "ThunderZoneEnemy" };
         static string conclaveKey;
-        internal const int Count = 11;
+        internal const int Count = 12; // v2.3.16: the Homunculus
 
         internal static string Title(MinibossFight f)
         {
@@ -39,6 +39,7 @@ namespace WolHybridBosses
                 case MinibossFight.SummonerCoven: return "The Summoner Coven";
                 case MinibossFight.LancerPhalanx: return "The Lancer Phalanx";
                 case MinibossFight.ArcherVolley: return "The Archer Volley";
+                case MinibossFight.Homunculus: return Homunculus.Title;
                 default: return "The Elemental Conclave";
             }
         }
@@ -56,6 +57,7 @@ namespace WolHybridBosses
                 case MinibossFight.SummonerCoven: return ElementKey("Summoner");
                 case MinibossFight.LancerPhalanx: return ElementKey("Lancer");
                 case MinibossFight.ArcherVolley: return ElementKey("Archer");
+                case MinibossFight.Homunculus: return "Contestant"; // made a rival in Begin, before its Start
                 case MinibossFight.Conclave: conclaveKey = Zoners[UnityEngine.Random.Range(0, Zoners.Length)]; return conclaveKey; // the Archon
                 default: return "Cyclops";
             }
@@ -77,6 +79,7 @@ namespace WolHybridBosses
             if (e == null) return;
             Plugin.Log.LogInfo("MINIBOSS " + Title(f) + " (" + e.GetType().Name + ")");
             if (f == MinibossFight.GiantCyclops) { GiantCyclops.Mark(e); return; }
+            if (f == MinibossFight.Homunculus) Homunculus.Prepare(e); // v2.3.16
             e.gameObject.AddComponent<BossEventEnemy>();
             if (f == MinibossFight.EyeCourt) GiantCyclops.Mark(e);
             if (f == MinibossFight.Conclave) e.gameObject.SetActive(false); // the Archon waits for the other four
@@ -99,6 +102,16 @@ namespace WolHybridBosses
             if (f == MinibossFight.GiantCyclops) { GiantCyclops.SpawnAt(at); return; }
             MinibossSwap.Pending = f;
             try { Enemy.Spawn(KeyFor(f), at, null, false, true, false, false, false); }
+            finally { MinibossSwap.Pending = null; }
+        }
+
+        // v2.3.16 test key (Alt+H): one fight beside you.
+        internal static void TestFight(MinibossFight f)
+        {
+            Player p = Elites.Player0;
+            if (p == null) return;
+            MinibossSwap.Pending = f;
+            try { Enemy.Spawn(KeyFor(f), p.transform.position + new Vector3(5f, 0f, 0f), null, false, true, false, false, false); }
             finally { MinibossSwap.Pending = null; }
         }
 
@@ -222,6 +235,7 @@ namespace WolHybridBosses
                 case MinibossFight.SummonerCoven: yield return StartCoroutine(SummonerCoven()); break;
                 case MinibossFight.LancerPhalanx: yield return StartCoroutine(LancerPhalanx()); break;
                 case MinibossFight.ArcherVolley: yield return StartCoroutine(ArcherVolley()); break;
+                case MinibossFight.Homunculus: yield return StartCoroutine(HomunculusFight()); break;
             }
             Destroy(gameObject, 1f);
         }
@@ -594,6 +608,52 @@ namespace WolHybridBosses
             yield return StartCoroutine(UntilDead(marksman));
             foreach (Enemy a in archers) if (a != null && a.health != null && a.health.CurrentHealthValue > 0) BossKit.Remove(a);
             Gold(marksman, 1.3f);
+        }
+
+        // v2.3.16 The Homunculus: a small copy of you (your arcana with their infusions, your robe, your relics). At half
+        // health it divides: two lesser copies appear and shield it until both fall.
+        IEnumerator HomunculusFight()
+        {
+            yield return null; // its Start and the rival setup
+            yield return null;
+            if (Boss == null) yield break;
+            Enemy h = Boss;
+            h.transform.localScale = h.transform.localScale * Homunculus.Scale;
+            RivalMarker mk = h.GetComponent<RivalMarker>();
+            yield return StartCoroutine(Rivals.Intro(h, Homunculus.Title, Homunculus.Subtitle(mk)));
+            if (h == null) yield break;
+            h.dropLoot = true; h.dropLootChest = true; h.chestLootTableID = "TreasureChestMiniBoss"; // the mini-boss room's chest (its rival chests are off)
+            RivalSpeech.Say(Homunculus.Title, Homunculus.Greet(), Homunculus.Colour);
+            RivalBanter banter = h.gameObject.AddComponent<RivalBanter>();
+            banter.Voice = RivalVoice.Echo; banter.Prefix = mk != null ? mk.Prefix : null; banter.Speaker = Homunculus.Title; banter.Colour = Homunculus.Colour;
+            List<Enemy> lesser = new List<Enemy>();
+            HashSet<Enemy> paid = new HashSet<Enemy>();
+            bool divided = false, shielded = false;
+            while (h != null && h.health != null && h.health.CurrentHealthValue > 0)
+            {
+                if (!divided && h.health.HealthPercentage <= 0.5f)
+                {
+                    divided = true;
+                    for (int i = 0; i < 2; i++)
+                    {
+                        Enemy l = Homunculus.Lesser((Vector2)h.transform.position + ArcanaCaster.Rotate(Vector2.right * 2.5f, i * 180f + 90f), mk);
+                        if (l != null) lesser.Add(l);
+                    }
+                    yield return null;
+                    yield return null;
+                    foreach (Enemy l in lesser) if (l != null) { l.transform.localScale = l.transform.localScale * Homunculus.LesserScale; Rivals.Release(l, "Lesser Homunculus"); }
+                    IntroUI.Show("The Homunculus divides", "Two lesser copies shield it  ·  bring them down", Homunculus.Colour, null, 2.5f);
+                    RivalSpeech.Say(Homunculus.Title, Homunculus.DivideLine(), Homunculus.Colour, 3f);
+                }
+                bool shield = AnyAlive(lesser);
+                if (shield) { try { h.health.SetInvulnerabilityDuration(0.4f, false); } catch (Exception) { } Homunculus.Shimmer(h, true); }
+                else if (shielded) { Homunculus.Shimmer(h, false); IntroUI.Show("The Homunculus stands alone", "Its shield is gone", Homunculus.Colour, null, 2f); }
+                shielded = shield;
+                yield return new WaitForSeconds(0.25f);
+            }
+            foreach (Enemy l in lesser) if (l != null && l.health != null && l.health.CurrentHealthValue > 0) BossKit.Remove(l);
+            Gold(h, 1.4f);
+            if (h == null || h.health == null || h.health.CurrentHealthValue <= 0) yield return StartCoroutine(Homunculus.Rewards(h != null ? (Vector2)h.transform.position : (Vector2)transform.position));
         }
 
         static float Loop { get { return GameController.loopCount >= 1 ? 1.5f : 1f; } }

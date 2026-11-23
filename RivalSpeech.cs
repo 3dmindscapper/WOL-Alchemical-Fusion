@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -92,6 +92,32 @@ namespace WolHybridBosses
         internal static bool FullyShown { get { return instance == null || instance.text == null || (Time.unscaledTime - instance.start) * 45f >= instance.text.Length; } }
         internal static void ShowAll() { if (instance != null && instance.text != null) instance.start = Time.unscaledTime - instance.text.Length / 45f - 0.05f; }
         internal static void Hide() { if (instance != null) instance.until = 0f; }
+
+        // v2.3.19: a conversation keeps a heartbeat; if its coroutine is stopped (its host object disabled or destroyed,
+        // as the final room's ending can do), the box would stay up and the players paused. RivalSpeech clears both.
+        internal static float Heartbeat;
+        internal static void Pulse() { Heartbeat = Time.unscaledTime; }
+
+        // v2.3.19: run a coroutine on this persistent object (an epilogue that must outlive the room).
+        internal static Coroutine RunPersistent(System.Collections.IEnumerator routine)
+        {
+            if (instance == null)
+            {
+                GameObject go = new GameObject("HybridBosses_RivalSpeech");
+                DontDestroyOnLoad(go);
+                instance = go.AddComponent<RivalSpeech>();
+            }
+            return instance.StartCoroutine(routine);
+        }
+
+        void Update()
+        {
+            if (!Skippable || Time.unscaledTime - Heartbeat < 1.5f) return;
+            Skippable = false;
+            until = 0f;
+            try { GameController.PauseAllPlayers(false); } catch (Exception) { }
+            Plugin.Log.LogWarning("RIVAL conversation stopped early: box closed, players unpaused");
+        }
 
         internal static void Say(string speaker, string line, Color colour, float seconds = 4f)
         {
