@@ -55,6 +55,7 @@ namespace WolHybridBosses
 
         internal static void Report(BountyKind k, string detail)
         {
+            RunSummary.Count(k); // v1.1.9: the end screen's run summary counts every report
             try
             {
                 if (!Active || Done || !Plugin.BountiesEnabled.Value || !TomiInfusion.InRun) return;
@@ -122,12 +123,17 @@ namespace WolHybridBosses
                 if (Bounties.Active) Announce("Bounty for your next run", Bounties.Text + "  ·  reward " + Reward + " gold", 2.5f, 6f); // v1.1.1
                 Grudges.EndRun();
                 Infusion.ClearRunDuals(); // v0.9.18
+                InfusedStages.JustUnlocked = false;
+                InfusedStages.AnnounceIfNew(); // v2.1.0
+                Rubedo.JustFused = false;
+                Rubedo.AnnounceIfNew(); // v2.2.0
             }
             if (!inHub && wasInHub)
             {
                 // The run begins.
                 if (Bounties.Active && !Bounties.Done) Announce("Bounty", Bounties.Text + (Bounties.Need > 1 ? "  ·  " + Bounties.Have + " / " + Bounties.Need : "") + "  ·  reward " + Reward + " gold", 1.5f, 5f); // v1.1.1
                 try { Infusion.RollRunDuals(); } catch (Exception ex) { Plugin.Log.LogWarning("INFUSION dual roll failed: " + ex.Message); } // v0.9.18
+                RunSummary.Begin(); // v1.1.9
             }
             wasInHub = inHub;
         }

@@ -73,12 +73,130 @@ namespace WolHybridBosses
             if (!IsOpen)
             {
                 if (ModifiersMenu.IsOpen || NocturneMenu.IsOpen) return;
-                if (Input.GetKeyDown(KeyCode.F2) || (Near(p) && Pad(dev, "Interact"))) { IsOpen = true; openedAt = Time.unscaledTime; }
+                if (Input.GetKeyDown(KeyCode.F2) || (Near(p) && Pad(dev, "Interact"))) { IsOpen = true; openedAt = Time.unscaledTime; page = 0; scroll = 0; glossary = null; chronicle = null; }
                 return;
             }
             if (Time.unscaledTime - openedAt < 0.25f) return;
             if (Input.GetKeyDown(KeyCode.F2) || Input.GetKeyDown(KeyCode.Escape) || Pad(dev, "Cancel") || Pad(dev, "Interact"))
+            {
                 IsOpen = false;
+                MenuInput.Hold("league", false);
+                return;
+            }
+            // v1.1.9: two pages, the league and the glossary of the mod's features: Left / Right (stick, D-pad, arrows / A / D,
+            // pad Skill1 / Skill2) switch, Up / Down scroll the glossary.
+            int h = MenuInput.Horizontal(dev, "league");
+            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Pad(dev, "Skill1")) h = -1;
+            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || Pad(dev, "Skill2")) h = 1;
+            if (h != 0) { page = (page + h + Pages) % Pages; scroll = 0; }
+            if (page >= 1) // v2.3.1: the glossary and the Chronicle scroll
+            {
+                int v = MenuInput.Vertical(dev, "league");
+                if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) v = -1;
+                if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) v = 1;
+                scroll = Mathf.Clamp(scroll + v, 0, Mathf.Max(0, (page == 1 ? Glossary() : Chronicle()).Count - 1));
+            }
+        }
+
+        static int page, scroll;
+        const int Pages = 3; // the league, the glossary, the Chronicle (v2.3.1)
+
+        // v2.3.1: the Chronicle: the mod's lore (LORE.md), entry by entry, each written once you reach its part of the story.
+        static List<KeyValuePair<string, string>> chronicle;
+        static List<KeyValuePair<string, string>> Chronicle()
+        {
+            if (chronicle != null) return chronicle;
+            bool alchemist = Progress.GetInt("alchemist.wins") > 0, archon = PrimordialRobes.UnlockedCount > 0, pure = false;
+            foreach (string id in InfusionUnlocks.UnlockedIds) if (InfusionUnlocks.IsPureUnlocked(id)) { pure = true; break; }
+            bool unbound = Progress.GetBool(InfusedStages.UnlockKey), fused = Progress.GetBool(Rubedo.FusedKey), azoth = Philosopher.Defeated;
+            List<KeyValuePair<string, string>> c = new List<KeyValuePair<string, string>>
+            {
+                Entry("The Chaos Trials", "The Council of Elemental Masters teaches five elements, and that a wizard masters one, maybe two. The Trials prove it. The Museum keeps their champions behind glass. It has no exhibit for where the elements came from, only an empty plinth near the back: \"Lapis, on loan.\" Nobody remembers to whom."),
+                Entry("Solve et coagula", "Dissolve, then bind: the alchemist's whole method. Infusion pours one element into another, on purpose, in measured amounts. Chaos is the same mixture with no recipe at all, which is why it is so hard to wield. Sura reached into it without a method, and it reached back."),
+                Entry("Tomi and Tomix", azoth
+                    ? "Tomix thinks he is Tomi's scorch-marked cousin. He is not a copy of anything: he is the working notebook of the philosopher who finished the Great Work first, back when Azoth was still someone. The scorch marks are from its athanor. Every recipe he 'invents', he is remembering."
+                    : "Tomi catalogues every arcana. Tomix, scorch-marked and loud, would rather mix them. He says Tomi banned him from the library. Tomi says there was an incident. Where the scorch marks came from, neither will say."),
+                alchemist ? Entry("The Primordial Alchemist", "Before the first spark, there was one matter, unsorted: the prima materia. The elements are the Alchemist, sorted into jars: patience became earth, breath wind, voice thunder, reflection water, impatience fire. Chaos is the jars knocked over. Beaten, it does not die: it settles into the one who fused it, and leaves its White Mantle as a receipt.") : Locked("Someone the Council never mentions."),
+                archon ? Entry("The Archons", "Each element, at its purest, has a will: the Archons, the Alchemist's children. The Masters studied them from afar; none ever met one. Their robes are woven from their essence, and only an Archon's defeat lets one go. Wear them all and the Alchemist stops pretending to be one thing.") : Locked("The will inside an element."),
+                Entry("Nigredo: the black", "The first colour of the Great Work: matter dissolved, every element running together. The Trials already know it as Chaos: purple stages, and Masters corrupted for touching it without a method."),
+                pure ? Entry("Albedo: the white", "Unlock every element in one arcana and it can be washed clean: Pure, white, finding whatever element its target fears. It is not stronger than a specialist's arcana. It is complete, which is different.") : Locked("The second colour: the washing."),
+                unbound ? Entry("Citrinitas: the dawn", "The Alchemist, beaten in all its children's forms, admitted the truth: the elements are free to roam and merge as they wish. The jars are open. Stages where two elements have flowed together, Masters borrowing from one another.") : Locked("The third colour: the dawn."),
+                fused ? Entry("Rubedo: the red", "Faced with nothing but Pure arcana in its own White Mantle, the Alchemist became a mirror, and when it fell it said the Work was done: true fusion. Stages turn Pure, their enemies wielding every element. The Philosopher's Robe is the Work made cloth: in it, Pure arcana stop holding back and burn crimson.") : Locked("The last colour: the Stone."),
+                azoth ? Entry("Azoth", "Someone completed the Great Work before you, before the Council, before the Trials: Azoth, named for the universal solvent, the first letter and the last. Whoever it was before, the Work left nothing to call he or she: Azoth is an it, the Great Work walking. It made the Stone, found nothing left to want, and waited at the end of the road. Solve: it dissolves. Coagula: it binds every element into one. It did not break. It passed the Stone on, because a Stone is meant to be.") : Locked("Someone waiting at the end of the road."),
+                azoth ? Entry("The empty plinth", "\"Lapis, on loan.\" The Museum's plate never meant a lender. It meant the next one who would finish the Work. Carry the Stone, and one of your arcana is Pure whether or not you completed its Work yourself. It was always a teaching tool.") : Locked("A brass plate in the Museum."),
+            };
+            chronicle = c;
+            return c;
+        }
+
+        static KeyValuePair<string, string> Locked(string hint) { return Entry("???", "Not yet written. " + hint); }
+
+        // The glossary: every system the mod adds, in a line or two each (Radiant / Prism only with WoL Arcanos).
+        static List<KeyValuePair<string, string>> glossary;
+        static List<KeyValuePair<string, string>> Glossary()
+        {
+            if (glossary != null) return glossary;
+            List<KeyValuePair<string, string>> g = new List<KeyValuePair<string, string>>
+            {
+                Entry("Infusion", "At Tomix (beside the arcana merchant in runs): keep one arcana, sacrifice another, and the kept one takes the sacrificed one's element: its damage type, status, +10% damage and colours. U un-infuses for the rest of the run."),
+                Entry("Dual infusion", "From the third section of the castle on, infusing an arcana already infused this run adds a second element. Its casts alternate between the two."),
+                Entry("Versions", "Every infused version you make unlocks for good. In the Hub, Tomix's book picks which version (original, single or dual) each arcana uses in your next run."),
+                Entry("Albedo: Pure versions", "Unlock every element as a version of one arcana and it can be chosen Pure at Tomix: white, and each hit strikes with the enemy's weakest element (its status less often, no flat bonus, no robe bonus; the White Mantle boosts it). In runs it can't be infused but absorbs sacrificed arcana: each absorbed element adds damage and is what it uses against enemies with no weakness."),
+                Entry("Elemental giants", "Mini-bosses take the stage's element: its colours, elemental skills and real player arcana, with an intro card and a health bar."),
+                Entry("Special mini-bosses", "A mini-boss is sometimes one of eleven fights: Giant Cyclops, Mimic King, Eye Court, Elemental Conclave, Hive Mother, Gravewarden, Golem Gauntlet, Turret Fortress, Summoner Coven, Lancer Phalanx, Archer Volley. Break their armour for stun phases."),
+                Entry("Elites", "Enemies with a trait and a coloured outline (Shielded, Hasted, Splitting, Draining, Blinking, Volatile, Vengeful, Haunting, Anchored, Overcharged, Infused, Thief). Riskier traits drop more gold."),
+                Entry("Elemental enemies", "On elemental stages Coffin Knights, Cyclops, blobs and ghouls take the element, with a burst of it when they hit you."),
+                Entry("Rival wizards", "A rival portal can open in a stage's starting room: a wizard with a robe, relics, arcana and a signature. Some portals hold a tournament (three rounds) or a 2-vs-2 team match."),
+                Entry("The Echo", "Sometimes the rival is your previous run's build, infusions and all."),
+                Entry("Rematches", "A beaten rival may come back later in the run, tougher and with infused arcana, and may drop one."),
+                Entry("Rival League", "Each element's rival is a named wizard who remembers your record. Wins earn points and ranks; the top rank unlocks the Grandmaster's Robe."),
+                InfusedStages.Unlocked
+                    ? Entry("Infused stages", "The elements are unbound: a variant stage can be Infused, two elements merged (both icons on the loading board). Its enemies, giants and rival use both elements, alternating attack by attack; drops there lean toward that pair.")
+                    : Entry("??? stages", "Beat the Primordial Alchemist's true form (own every Primordial robe) to find out what happens when the elements are freed."),
+                Rubedo.Fused
+                    ? Entry("Pure stages", "The Great Work is complete: a variant stage can be Pure (a mirrored Chaos symbol on the board). Its enemies wield every element, cycling attack by attack; more gold, infused drops twice as common.")
+                    : Entry("Rubedo", Progress.GetBool(InfusedStages.UnlockKey) ? "The Alchemist watches your Pure arcana. Face it with every equipped arcana Pure (signature too) in its own White Mantle, and see what it becomes." : "There is more to the Primordial Alchemist than its true form..."),
+                Rubedo.Fused
+                    ? Entry("Azoth, the Philosopher", "The true final boss, once your Great Work is complete: the one who finished it first. Every attack an empowered Pure arcana (crimson, full status, extra damage); Solve at half health, Coagula (the Stone) at 20%. Beating it unlocks the Philosopher's Stone relic (choose it from the relic chest at home to start a run with it; also in the Plaza's shop and runs): one of your arcana is Pure while you carry it. It also unlocks the Philosopher's Robe, if you don't have it yet.")
+                    : Entry("???", "Someone is waiting beyond the Great Work."),
+                Entry("Philosopher's Robe", PhilosophersRobe.Unlocked ? "The Great Work's reward (in the wardrobe): your Pure arcana inflict their status at full chance and gain the +10% infusion bonus." : "The Great Work's final reward. Locked."),
+                Entry("Chaos stages", "Some stages turn Chaos: purple tiles, Chaos enemies and giants, better rewards, and that section's Council member corrupted."),
+                Entry("Final champions", "The final room sometimes holds a primordial Archon, the Chaos Sovereign or the Primordial Alchemist instead of Sura, with its own entrance, second phase and ending."),
+                Entry("Primordial robes", "Beat an element's Archon for its robe: its look, and that element's arcana hit harder, cool down faster and inflict their status more often. Own them all for the Alchemist's true form."),
+                Entry("White Mantle", "Beat the Primordial Alchemist: infused and dual arcana hit harder and cool down faster while you wear it."),
+                Entry("Infusion trials", "A trial portal: three waves with all your arcana forced into one element, for a pre-infused reward."),
+                Entry("Bounties", "One per run, announced in the Hub and at the run's start, with a gold reward."),
+                Entry("Nocturne's shuffle", "Free, with presets: full, arcana only, robe and relic, one element, or alchemist (lands on infused versions)."),
+                Entry("Modifiers menu", "F1 in the Hub (pad: Skill4 in Tomi's book): switch each system on or off and tune its chances."),
+            };
+            if (ArcanosBridge.Present) g.Insert(12, Entry("Radiant and Prism stages", "With WoL Arcanos, variant stages can also be Radiant (bright, healing drops) or Prism (cycling elements), with their own enemies, arcana and rewards."));
+            glossary = g;
+            return g;
+        }
+
+        static KeyValuePair<string, string> Entry(string k, string v) { return new KeyValuePair<string, string>(k, v); }
+
+        static GUIStyle wrap;
+        static void DrawGlossary() { DrawList("Glossary", Glossary()); }
+        static void DrawChronicle() { DrawList("The Chronicle", Chronicle()); }
+
+        static void DrawList(string title, List<KeyValuePair<string, string>> g)
+        {
+            Rect box = Panel(Mathf.Min(560f, Screen.height - 40f));
+            if (wrap == null || wrap.font != rowStyle.font) { wrap = new GUIStyle(rowStyle) { wordWrap = true, fontSize = 14, alignment = TextAnchor.UpperLeft, richText = true }; }
+            Color text = new Color(0.9f, 0.88f, 0.84f), dim = new Color(0.7f, 0.68f, 0.64f), head = new Color(1f, 0.82f, 0.45f);
+            GameFont.Shadowed(new Rect(box.x, box.y + 10f, box.width, 30f), title, titleStyle, new Color(1f, 0.9f, 0.6f));
+            float y = box.y + 48f, bottom = box.yMax - 40f, inner = box.width - 60f;
+            for (int i = scroll; i < g.Count; i++)
+            {
+                float bh = wrap.CalcHeight(new GUIContent(g[i].Value), inner);
+                if (y + 22f + bh > bottom) break;
+                GameFont.Shadowed(new Rect(box.x + 30f, y, inner, 22f), g[i].Key, rowStyle, head);
+                y += 22f;
+                GameFont.Shadowed(new Rect(box.x + 30f, y, inner, bh), g[i].Value, wrap, text);
+                y += bh + 8f;
+            }
+            GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), (scroll + 1) + " / " + g.Count + "  ·  Up / Down: scroll  ·  Left / Right: pages  ·  Interact / Esc: close", small, dim);
         }
 
         static bool Pad(ChaosInputDevice dev, string action)
@@ -106,10 +224,10 @@ namespace WolHybridBosses
                 if (cam == null) return;
                 Vector3 sp = cam.WorldToScreenPoint(new Vector3(statueBounds.center.x, statueBounds.max.y + 0.4f, 0f));
                 if (sp.z < 0f) return;
-                GameFont.Shadowed(new Rect(sp.x - 200f, Screen.height - sp.y - 14f, 400f, 28f), "Rival League  ·  Interact", prompt, new Color(1f, 0.85f, 0.45f));
+                GameFont.Shadowed(new Rect(sp.x - 200f, Screen.height - sp.y - 14f, 400f, 28f), "Rival League  ·  Glossary  ·  Chronicle  ·  Interact", prompt, new Color(1f, 0.85f, 0.45f));
                 return;
             }
-            Draw();
+            if (page == 1) DrawGlossary(); else if (page == 2) DrawChronicle(); else Draw();
         }
 
         static void Row(Rect box, ref float y, string left, string right, Color c)
@@ -141,7 +259,7 @@ namespace WolHybridBosses
         {
             List<string> prefixes = new List<string> { "Flame", "Frost", "Earth", "Wind", "Thunder", "Chaos" };
             if (ArcanosBridge.Present) { prefixes.Add("Radiant"); prefixes.Add("Prism"); }
-            Rect box = Panel(254f + 24f * prefixes.Count);
+            Rect box = Panel(302f + 24f * prefixes.Count); // v2.2.0: + the Philosopher's Robe row (v2.3.0: + the Philosopher)
             Color text = new Color(0.9f, 0.88f, 0.84f), dim = new Color(0.7f, 0.68f, 0.64f);
             GameFont.Shadowed(new Rect(box.x, box.y + 10f, box.width, 30f), "Rival League", titleStyle, new Color(1f, 0.9f, 0.6f));
             float y = box.y + 48f;
@@ -166,13 +284,15 @@ namespace WolHybridBosses
             int aw = Progress.GetInt("alchemist.wins");
             Row(box, ref y, WhiteAlchemist.Name, aw > 0 ? "defeated " + aw + (aw == 1 ? " time" : " times") : "not yet defeated", text);
             Row(box, ref y, "White Mantle", !WhiteMantle.Unlocked ? "locked" : WhiteMantle.Worn ? "worn" : "in the wardrobe", text);
+            Row(box, ref y, Philosopher.Name, !Rubedo.Fused ? "???" : Philosopher.Defeated ? "defeated " + Progress.GetInt("philosopher.wins") + "x  ·  the Stone is yours" : "not yet defeated", text); // v2.3.0
+            Row(box, ref y, PhilosophersRobe.Name, PhilosophersRobe.Unlocked ? (PhilosophersRobe.Worn ? "worn" : "in the wardrobe") : "complete the Great Work", text); // v2.2.0
             Row(box, ref y, GrandmasterRobe.Name, GrandmasterRobe.Unlocked ? (GrandmasterRobe.Worn ? "worn" : "in the wardrobe") : "reach Grandmaster", text);
             Row(box, ref y, "Primordial robes (beat Archons)", PrimordialRobes.UnlockedCount + " / " + PrimordialRobes.All.Length + (PrimordialRobes.Worn != null ? "  ·  wearing " + PrimordialRobes.Worn.Element : ""), text);
             if (Bounties.Active && Plugin.BountiesEnabled.Value)
                 Row(box, ref y, "Next run's bounty:  " + Bounties.Text, Bounties.Reward + "+ gold", text);
             if (Plugin.TestMode) Row(box, ref y, "Test hotkeys on: nothing is saved this session", null, new Color(1f, 0.55f, 0.45f));
             if (AlchemistTrueForm.Earned) Row(box, ref y, "Every Primordial robe: the Alchemist will show its true form", null, new Color(1f, 0.95f, 0.8f));
-            GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), "Interact / Esc / F2: close  ·  infusions: Tomix's journal", small, dim);
+            GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), "Left / Right: glossary  ·  the Chronicle (lore)  ·  Interact / Esc / F2: close", small, dim);
         }
     }
 }

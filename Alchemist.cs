@@ -85,7 +85,9 @@ namespace WolHybridBosses
                     if (n == "Neutral") continue;
                     int c; counts.TryGetValue(n, out c); counts[n] = c + 1;
                 }
-            if (dualArc != null)
+            string pureLine = Rubedo.IntroComment(); // v2.2.0: Pure arcana (and the Mirror) take the comment
+            if (pureLine != null) lines.Add(pureLine);
+            else if (dualArc != null)
                 lines.Add(Pick(new[]
                 {
                     Infusion.Name(da) + " and " + Infusion.Name(db) + ", braided into your " + dualArc + ". You have glimpsed what I am made of.",
@@ -132,6 +134,8 @@ namespace WolHybridBosses
         {
             string learned = TeachInfusion();
             Progress.AddInt("alchemist.wins", 1);
+            if (AlchemistTrueForm.Earned) InfusedStages.Unlock(); // v2.1.0: its true form beaten: the elements are unbound
+            Rubedo.Victory(); // v2.2.0: its fourth phase beaten: true fusion, Pure stages, the Philosopher's Robe
             bool first = !Progress.GetBool("mantle.unlocked");
             if (first)
             {
@@ -198,7 +202,7 @@ namespace WolHybridBosses
     // The White Mantle on the player (lives on the persistent runner object).
     internal class WhiteMantle : MonoBehaviour
     {
-        internal static bool Unlocked { get { return Progress.GetBool("mantle.unlocked"); } }
+        internal static bool Unlocked { get { return Progress.GetBool("mantle.unlocked") || TestKeys.AllRobes; } } // v2.3.9: Alt+R
         // With LegendAPI the mantle is a wardrobe robe: worn = that robe equipped. Without it: the modifiers menu toggle.
         internal static bool Worn { get { return Unlocked && (MantleRobe.Registered ? MantleRobe.Wearing : Progress.GetBool("mantle.on")); } }
         internal static bool Active { get; private set; }
@@ -256,7 +260,7 @@ namespace WolHybridBosses
                 foreach (Player.SkillState s in p.assignedSkills)
                 {
                     ElementType el;
-                    if (s != null && !string.IsNullOrEmpty(s.skillID) && Infusion.TryGet(s.skillID, out el)) now.Add(s.skillID);
+                    if (s != null && !string.IsNullOrEmpty(s.skillID) && (Infusion.TryGet(s.skillID, out el) || Infusion.IsPure(s.skillID))) now.Add(s.skillID); // v2.0.0: Pure too
                 }
             foreach (string id in now)
             {

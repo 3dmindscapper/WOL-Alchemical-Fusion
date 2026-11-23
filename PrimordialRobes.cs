@@ -18,7 +18,7 @@ namespace WolHybridBosses
         public string[] Matches;  // Infusion.Name values that count (Water also covers Ice)
         public float Damage, Cooldown, Status; // damage ×, cooldown ×, status chance +
         public string OutfitID { get { return "AlchemicalPrimordial" + Prefix; } }
-        public bool Unlocked { get { return Progress.GetBool("robe." + Prefix); } }
+        public bool Unlocked { get { return Progress.GetBool("robe." + Prefix) || TestKeys.AllRobes; } } // v2.3.9: Alt+R
     }
 
     internal static class PrimordialRobes
@@ -99,6 +99,7 @@ namespace WolHybridBosses
         internal static bool Matches(PrimordialRobe r, Player.SkillState s)
         {
             if (r == null || s == null) return false;
+            if (Infusion.IsPure(s.skillID)) return false; // v2.0.0: a Pure arcana has no fixed element for a robe to boost
             string a = Infusion.Name(Infusion.CurrentElement(s));
             ElementType second;
             string b = Infusion.TryGetSecond(s.skillID, out second) ? Infusion.Name(second) : null;
@@ -160,6 +161,14 @@ namespace WolHybridBosses
             Player p = Elites.Player0;
             PrimordialRobe r = PrimordialRobes.Worn;
             if (owner != null && owner != p) Clear();
+            if (r == null && PhilosophersRobe.Worn && p != null) // v2.2.0: crimson and gold, with a red-gold aura
+            {
+                if (current != "Philosopher") Clear();
+                owner = p; current = "Philosopher";
+                RecolourKey(p, "Rubedo");
+                if (aura == null || aura.transform.parent != p.transform) aura = WhiteAura.Attach(p.transform, p.spriteRenderer != null ? p.spriteRenderer.material : null, new Color(1.6f, 0.7f, 0.45f, 0.5f));
+                return;
+            }
             if (r == null && GrandmasterRobe.Worn && p != null) // the Grandmaster's gold aura
             {
                 if (current != "Grandmaster") Clear();
@@ -185,6 +194,11 @@ namespace WolHybridBosses
         {
             string key = ArchonLook.RampForPrefix(r.Prefix);
             if (key == null) return; // Prism: the aura only
+            RecolourKey(p, key);
+        }
+
+        void RecolourKey(Player p, string key)
+        {
             foreach (SpriteRenderer sr in p.GetComponentsInChildren<SpriteRenderer>(true))
             {
                 if (sr == null || !RecolorEngine.PaletteSprite(sr)) continue;
@@ -244,7 +258,7 @@ namespace WolHybridBosses
         internal const string Name = "Grandmaster's Robe";
         internal const float WizardDamage = 1.3f;
         internal static readonly Color Gold = new Color(1f, 0.85f, 0.45f);
-        internal static bool Unlocked { get { return League.RankIndex >= League.TopRank; } }
+        internal static bool Unlocked { get { return League.RankIndex >= League.TopRank || TestKeys.AllRobes; } } // v2.3.9: Alt+R
         internal static bool Worn { get; private set; }
 
         internal static void TryRegister()

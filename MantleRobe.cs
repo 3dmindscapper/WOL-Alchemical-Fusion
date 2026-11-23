@@ -43,7 +43,7 @@ namespace WolHybridBosses
             {
                 outfit = robe,
                 name = "White Mantle",
-                unlockCondition = () => Progress.GetBool("mantle.unlocked"),
+                unlockCondition = () => WhiteMantle.Unlocked,
                 customMod = (player, on, outfitChange, stat) =>
                 {
                     Wearing = on;

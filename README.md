@@ -1,4 +1,4 @@
-# WOL Alchemical Fusion
+﻿# WOL Alchemical Fusion
 
 A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards, Chaos stages, elites, new mini-boss fights and an arcana infusion system, all built from the game's own enemies, arcana and art.
 
@@ -10,6 +10,7 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **Elemental enemies.** Coffin Knights, Cyclops, blobs and ghouls get elemental versions on elemental stages, with a burst of their element when they hit you.
 - **Elites.** Twelve traits that change how you fight an enemy: Shielded, Hasted, Splitting, Draining, Blinking, Volatile, Vengeful, Haunting, Anchored, Overcharged, Infused, Thief. Riskier elites drop more gold.
 - **Final champions.** The final room sometimes holds a primordial Archon, the Chaos Sovereign or **the Primordial Alchemist** instead of Sura: an entrance of its own, the whole castle in its colours, spoken lines, a second phase and its own ending.
+- **Azoth, the Philosopher.** The true final boss once the Great Work is complete: the one who finished it first. Empowered Pure arcana of every element, Solve and Coagula phases, and the Philosopher's Stone relic as its reward.
 
 ### Rival wizards
 - A **rival portal** can open in a stage's starting room. Inside is a wizard with its own robe, relics, arcana and signature, who talks back.
@@ -21,6 +22,8 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 ### Stages
 - **Chaos stages** recolour the stage, convert its enemies and giants, raise rewards and corrupt that section's Council member.
 - With **WoL Arcanos**, stages can also be **Radiant** or **Prism**.
+- **Infused stages** (after freeing the elements by beating the Primordial Alchemist's true form): two elements merged, with enemies, giants and rivals that use both, and drops that lean toward that pair.
+- **Pure stages** (after completing the Great Work): pearl white, enemies wield every element, infused drops twice as common.
 
 ### Infusion
 - **Tomix, the Mixing Tome** (Tomi's gold cousin) comes to the arcana merchant during runs. In his spellbook, keep one arcana and sacrifice another (or buy a card off the shelf to sacrifice). The kept arcana takes the sacrificed one's element: damage type, status effect, +10% damage, and its animation, icon and card in that element's colours.
@@ -28,6 +31,7 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **Unlocks**: every infused version you make stays unlocked. In the Hub, Tomix floats across from Tomi on the matching planter: his book lets you choose each arcana's version: the original, a single infused version, or a dual pair (the arcana's own element counts).
 - **Random versions**: runs sometimes roll a dual version for you, and **Nocturne's shuffle** (free, with presets: full, arcana only, robe and relic, one element, alchemist) can roll any version you've unlocked.
 - **Infusion trials**: three waves with all your arcana forced into one element, for a pre-infused reward.
+- **Albedo: Pure versions**: unlock every element as a version of one arcana and it can be chosen Pure at Tomix: white, and each hit strikes with the enemy's weakest element. In runs it can't be infused but absorbs sacrificed arcana for extra damage of their element. The White Mantle boosts it.
 - **The arcana merchant** often sells arcana you've unlocked infused versions of as one of those versions.
 
 ### Robes (in the wardrobe, through LegendAPI)
@@ -35,11 +39,11 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **Primordial robes**: beat each element's Archon. Its look and aura, and that element's arcana hit harder, cool down faster and inflict their status more often. Own them all and the Primordial Alchemist shows its **true form**.
 - Rivals and champions notice what you wear.
 - **Grandmaster's Robe**: reach the league's top rank.
+- **Philosopher's Robe**: complete the Great Work (beat the Pure Alchemist, the fourth phase you meet by facing the Alchemist with every arcana Pure in its White Mantle). Your Pure arcana lose their limits.
 
 ### Run extras
 - **Bounties**: one per run, announced in the Hub and at the start of the run, with a gold reward.
 - **Rival League board**: walk up to the big wizard statue in the Hub and press Interact (or F2) for your rank, your record against each rival, your robes and the next bounty.
-- **Tomix's journal**: with his book open, press J (pad: Interact) for your infused versions and dual pairs, one page per element.
 - **Modifiers menu**: press **F1** in the Hub (controller: **Skill4** while Tomi's spellbook is open) to switch systems on or off and tune their chances. No config file editing needed, which makes it handy on the Steam Deck.
 
 ## Installation
@@ -49,12 +53,15 @@ Requires **BepInExPack of Legend** and **LegendAPI** (installed automatically). 
 
 ## Controls
 - **Infusing at Tomix**: press **I** on the keyboard. On a controller, press any of the **Skill1 / Skill2 / Skill3** arcana buttons (changeable in the config, `Infusion.Buttons`).
+  1. Point at the arcana to keep (your loadout page shows all six equipped arcana, the element pages show everything you hold) and press I.
+  2. Point at the arcana to sacrifice (another of yours, or a card on the merchant's shelf, in its element's page) and press I.
+  3. Press I again to pay and infuse. The bar at the top of the book walks you through it.
 - **Modifiers menu**: F1 in the Hub, or Skill4 while Tomi's spellbook is open.
-- **Rival League board**: Interact at the big wizard statue in the Hub, or F2.
-- **Tomix's journal**: J, or Interact on a pad, while his book is open.
+- **Rival League board, glossary and Chronicle**: Interact at the big wizard statue in the Hub, or F2. Left / Right switches to the glossary of the mod's features and to the Chronicle, the mod's lore, written as you progress.
+- **Un-infusing in a run**: U (pad: Skill4) on an infused arcana in Tomix's book returns it to its own element for the rest of the run.
 - **Champion conversations**: Confirm / Interact (pad) or Space / Enter to go to the next line.
 - **Nocturne's shuffle menu**: stick / D-pad or Up / Down to choose, Confirm or Enter to deal. Your wizard stays put while any of the mod's menus is open.
-- **Test hotkeys** are off by default. Turn on `Debug.Hotkeys` in the config to use them; the list is in the project's ROADMAP.md.
+- **Test hotkeys** are off by default. Turn on `Debug.Hotkeys` in the config to use them; the list is in the project's ROADMAP.md. With them on, every mod robe is in the wardrobe for that session (Alt+R toggles it) and nothing is saved.
 
 ## Files it creates
 All are in `BepInEx/config`:

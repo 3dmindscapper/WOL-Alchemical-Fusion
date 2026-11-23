@@ -25,26 +25,84 @@ namespace WolHybridBosses
             { "Chaos",   new[] { C(0.08f, 0.02f, 0.14f), C(0.3f, 0.08f, 0.48f), C(0.62f, 0.35f, 0.95f), C(0.85f, 0.72f, 1f) } },
             { "Pure",    new[] { C(0.32f, 0.32f, 0.4f), C(0.6f, 0.6f, 0.7f), C(0.84f, 0.85f, 0.92f), C(0.96f, 0.97f, 1f), C(1f, 1f, 1f) } }, // v1.1.0: the White Alchemist / White Mantle
             { "Radiant", new[] { C(0.55f, 0.38f, 0.12f), C(0.95f, 0.72f, 0.25f), C(1f, 0.93f, 0.65f), C(1f, 1f, 0.96f) } },
+            { "Rubedo",  new[] { C(0.25f, 0.02f, 0.05f), C(0.62f, 0.06f, 0.1f), C(0.88f, 0.22f, 0.12f), C(1f, 0.62f, 0.2f), C(1f, 0.9f, 0.62f) } }, // v2.2.0: the red stage of the Great Work (crimson to gold)
         };
 
-        internal static bool Has(string key) { return key != null && ramps.ContainsKey(key); }
+        // v1.1.13: a dual key "A+B" (a dual signature's look) is a two-tone ramp: A's colours in the shadows and
+        // mid-tones, B's in the highlights, blended across the middle. Everything that maps colours accepts it.
+        // v2.0.0: "Pure~Fire" is the Pure ramp with a touch of Fire (a Pure arcana after it struck with Fire): mostly white.
+        internal const float PureTint = 0.28f;
+
+        internal static bool Has(string key)
+        {
+            if (key == null) return false;
+            int tilde = key.IndexOf('~');
+            if (tilde >= 0) return ramps.ContainsKey(key.Substring(0, tilde)) && ramps.ContainsKey(key.Substring(tilde + 1));
+            int plus = key.IndexOf('+');
+            if (plus < 0) return ramps.ContainsKey(key);
+            return ramps.ContainsKey(key.Substring(0, plus)) && ramps.ContainsKey(key.Substring(plus + 1));
+        }
 
         // Brightness 0..1 -> the ramp's colour.
         internal static Color Sample(string key, float t)
         {
+            int tilde = key != null ? key.IndexOf('~') : -1;
+            if (tilde >= 0) return Color.Lerp(Sample(key.Substring(0, tilde), t), Sample(key.Substring(tilde + 1), t), PureTint);
+            int plus = key != null ? key.IndexOf('+') : -1;
+            if (plus >= 0)
+            {
+                Color a = Sample(key.Substring(0, plus), t), b = Sample(key.Substring(plus + 1), t);
+                return Color.Lerp(a, b, Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.38f, 0.68f, t)));
+            }
             Color[] r;
-            if (!ramps.TryGetValue(key, out r)) return new Color(t, t, t);
+            if (key == null || !ramps.TryGetValue(key, out r)) return new Color(t, t, t);
             t = Mathf.Clamp01(t) * (r.Length - 1);
             int i = Mathf.Min((int)t, r.Length - 2);
             return Color.Lerp(r[i], r[i + 1], t - i);
         }
 
         // A colour mapped onto the ramp by its brightness (alpha kept). A little contrast stretch keeps detail.
-        internal static Color Map(string key, Color c)
+        internal static Color Map(string key, Color c) { return Map(key, c, 1f); }
+
+        // The brightness a colour lands at on a ramp (0 = its darkest colour, 1 = its brightest).
+        internal static float Brightness(Color c)
         {
             float lum = 0.3f * c.r + 0.59f * c.g + 0.11f * c.b;
             float mx = Mathf.Max(c.r, Mathf.Max(c.g, c.b));
-            float t = Mathf.Clamp01((lum * 0.7f + mx * 0.3f - 0.04f) / 0.92f);
+            return Mathf.Clamp01((lum * 0.7f + mx * 0.3f - 0.04f) / 0.92f);
+        }
+
+        // v1.1.4: art that is bright overall (lightning: near-white bolts on pale yellow) sat on the pale end of every
+        // ramp, so a Fire-infused Shock Assault still read as yellow-white. A sprite's (or atlas') average brightness
+        // picks an exposure: brightness^gamma brings that average down to the ramp's middle, where the element's
+        // colour is strongest; the very brightest pixels stay its highlight. 1 = unchanged (most art).
+        internal static float Exposure(Color32[] px, int x0, int y0, int w, int h, int stride, int step)
+        {
+            double sum = 0; int n = 0;
+            for (int y = 0; y < h; y += step)
+                for (int x = 0; x < w; x += step)
+                {
+                    int i = (y0 + y) * stride + (x0 + x);
+                    if (i < 0 || i >= px.Length || px[i].a < 128) continue;
+                    sum += Brightness(px[i]); n++;
+                }
+            if (n == 0) return 1f;
+            float mean = (float)(sum / n);
+            // v2.3.6: art that is dark overall (a Chaos portal's black void) sat on the darkest end of every ramp, so a
+            // Pure Chaos portal stayed black. Below 0.3 the exposure goes under 1: brightened, and lifted off the floor in
+            // Map, so black lands a third of the way up the ramp (pale on Pure, orange-red on Fire).
+            if (mean < 0.3f) return Mathf.Clamp(Mathf.Log(0.5f) / Mathf.Log(Mathf.Max(mean, 0.02f)), 0.3f, 0.99f);
+            if (mean <= 0.55f) return 1f;
+            return Mathf.Clamp(Mathf.Log(0.45f) / Mathf.Log(Mathf.Min(mean, 0.97f)), 1f, 3.5f);
+        }
+
+        internal const float DarkLift = 0.35f;
+
+        internal static Color Map(string key, Color c, float gamma)
+        {
+            float t = Brightness(c);
+            if (gamma > 1.01f) t = Mathf.Pow(t, gamma);
+            else if (gamma < 0.995f) t = Mathf.Lerp(DarkLift, 1f, Mathf.Pow(t, gamma)); // v2.3.6: dark art lifted
             // v1.1.2: lightning art is mostly bright saturated yellow, which landed on the pale end of every ramp (a
             // Fire-infused Shock Assault stayed yellow). Saturated yellows are pulled into the ramp's middle, where its
             // colour is strongest; the ramps that are yellow themselves keep them.
@@ -77,6 +135,7 @@ namespace WolHybridBosses
             {
                 case StageVariant.Chaos: return "Chaos";
                 case StageVariant.Radiant: return "Radiant";
+                case StageVariant.Pure: return "Pure"; // v2.2.0
                 default: return null;
             }
         }
@@ -130,6 +189,17 @@ namespace WolHybridBosses
             return px;
         }
 
+        // v1.1.4: icons (small) use their own exposure; animation frames use their sheet's, so a bright effect's frames
+        // all shift the same way (per-frame exposure would make the brightness flicker).
+        static readonly Dictionary<int, float> sheetExposure = new Dictionary<int, float>();
+        static float SpriteExposure(Texture2D tex, Color32[] atlas, int x0, int y0, int rw, int rh)
+        {
+            if (rw * rh <= 32 * 32) return ElementRamps.Exposure(atlas, x0, y0, rw, rh, tex.width, 1);
+            float g;
+            if (!sheetExposure.TryGetValue(tex.GetInstanceID(), out g)) { g = ElementRamps.Exposure(atlas, 0, 0, tex.width, tex.height, tex.width, 4); sheetExposure[tex.GetInstanceID()] = g; }
+            return g;
+        }
+
         internal static bool IsTwin(Sprite s) { return s != null && made.Contains(s.GetInstanceID()); }
 
         // The ramp a twin was made with (null if it isn't one of ours).
@@ -174,6 +244,7 @@ namespace WolHybridBosses
                 Color32[] atlas = AtlasPixels(tex);
                 Color32[] px = new Color32[rw * rh];
                 Dictionary<int, Color32> map = new Dictionary<int, Color32>();
+                float gamma = SpriteExposure(tex, atlas, x0, y0, rw, rh); // v1.1.4: bright art (lightning)
                 for (int y = 0; y < rh; y++)
                     for (int x = 0; x < rw; x++)
                     {
@@ -183,7 +254,7 @@ namespace WolHybridBosses
                         if (c.a == 0) { px[y * rw + x] = c; continue; }
                         int ck = (c.r << 24) | (c.g << 16) | (c.b << 8) | c.a;
                         Color32 o;
-                        if (!map.TryGetValue(ck, out o)) { o = ElementRamps.Map(key, c); map[ck] = o; }
+                        if (!map.TryGetValue(ck, out o)) { o = ElementRamps.Map(key, c, gamma); map[ck] = o; }
                         px[y * rw + x] = o;
                     }
                 Texture2D outTex = new Texture2D(rw, rh, TextureFormat.RGBA32, false);
@@ -235,6 +306,7 @@ namespace WolHybridBosses
                 if (rw <= 0 || rh <= 0) return null;
                 Color32[] atlas = AtlasPixels(tex);
                 Color32[] px = new Color32[rw * rh];
+                float gamma = SpriteExposure(tex, atlas, x0, y0, rw, rh); // v1.1.4
                 for (int y = 0; y < rh; y++)
                     for (int x = 0; x < rw; x++)
                     {
@@ -244,7 +316,7 @@ namespace WolHybridBosses
                         if (c.a == 0) { px[y * rw + x] = c; continue; }
                         float t = ((float)x / Mathf.Max(1, rw - 1) + (float)y / Mathf.Max(1, rh - 1)) * 0.5f;
                         float blend = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(0.4f, 0.6f, t));
-                        Color o = Color.Lerp(ElementRamps.Map(keyA, c), ElementRamps.Map(keyB, c), blend);
+                        Color o = Color.Lerp(ElementRamps.Map(keyA, c, gamma), ElementRamps.Map(keyB, c, gamma), blend);
                         o.a = c.a / 255f;
                         px[y * rw + x] = o;
                     }
@@ -276,13 +348,14 @@ namespace WolHybridBosses
             Color32[] src = AtlasPixels(tex);
             Color32[] px = new Color32[src.Length];
             Dictionary<int, Color32> map = new Dictionary<int, Color32>();
+            float gamma = ElementRamps.Exposure(src, 0, 0, tex.width, tex.height, tex.width, 4); // v1.1.4
             for (int i = 0; i < src.Length; i++)
             {
                 Color32 c = src[i];
                 if (c.a == 0) { px[i] = c; continue; }
                 int ck = (c.r << 24) | (c.g << 16) | (c.b << 8) | c.a;
                 Color32 o;
-                if (!map.TryGetValue(ck, out o)) { o = ElementRamps.Map(key, c); map[ck] = o; }
+                if (!map.TryGetValue(ck, out o)) { o = ElementRamps.Map(key, c, gamma); map[ck] = o; }
                 px[i] = o;
             }
             t = new Texture2D(tex.width, tex.height, TextureFormat.RGBA32, false);
@@ -523,7 +596,7 @@ namespace WolHybridBosses
             return false;
         }
 
-        void Restore()
+        internal void Restore()
         {
             foreach (KeyValuePair<SpriteRenderer, Color> kv in tinted) if (kv.Key != null) kv.Key.color = kv.Value;
             // Static sprites get their original back (animated ones get the Animator's next frame anyway).

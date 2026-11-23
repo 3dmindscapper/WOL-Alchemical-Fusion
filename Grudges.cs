@@ -56,6 +56,8 @@ namespace WolHybridBosses
         internal static void DualKit(Enemy e, RivalMarker mk)
         {
             if (e == null || mk == null || mk.Arcana == null || !Plugin.InfusionEnabled.Value) return;
+            if (InfusedStages.OnStage && mk.Echo == null) { InfusedKit(e, mk); return; } // v2.1.0
+            if (PureStages.OnStage && mk.Echo == null) { PureStages.MakePure(e); Plugin.Log.LogInfo("RIVAL Pure-stage wizard"); return; } // v2.2.0
             float chance = mk.Alchemist ? 1f : (mk.Tier == RivalTier.Final || mk.ArenaArchon) ? 0.2f : mk.Tier == RivalTier.Hard ? 0.07f : 0f; // v1.1.0: the White Alchemist: all of them
             if (chance <= 0f) return;
             EchoInfusions ei = null;
@@ -74,7 +76,22 @@ namespace WolHybridBosses
             mk.InfusedSecond = ei.Second;
             Plugin.Log.LogInfo("RIVAL dual arcana: " + ei.Second.Count);
         }
-    }
+
+        // v2.1.0: an Infused stage's rival: every arcana alternates the stage's two elements.
+        static void InfusedKit(Enemy e, RivalMarker mk)
+        {
+            InfusedStages.Pair p = InfusedStages.Current;
+            EchoInfusions ei = e.GetComponent<EchoInfusions>() ?? e.gameObject.AddComponent<EchoInfusions>();
+            foreach (ArcanaDef d in mk.Arcana)
+            {
+                if (d == null) continue;
+                ei.Map[d.SkillID] = p.ElA;
+                ei.Second[d.SkillID] = p.ElB;
+            }
+            mk.Infused = ei.Map;
+            mk.InfusedSecond = ei.Second;
+            Plugin.Log.LogInfo("RIVAL infused-stage kit: " + p.Names + " on " + ei.Map.Count + " arcana");
+        }    }
 
     // On a rematch rival: beating it may drop one of its arcana.
     internal class GrudgeReturn : MonoBehaviour

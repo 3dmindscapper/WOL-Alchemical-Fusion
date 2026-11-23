@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -251,7 +251,7 @@ namespace WolHybridBosses
             return result;
         }
 
-        static Color32[] ReadAll(Texture src, out int w, out int h)
+        internal static Color32[] ReadAll(Texture src, out int w, out int h)
         {
             w = src.width; h = src.height;
             RenderTexture rt = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Linear);

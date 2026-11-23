@@ -12,8 +12,28 @@ namespace WolHybridBosses
 
         static string El(PrimordialRobe r) { return r.Element == "Water" ? "water" : r.Element.ToLowerInvariant(); }
 
+        // v2.2.0: how many equipped arcana are Pure (and how many there are).
+        static int PureCount(out int total)
+        {
+            total = 0; int pure = 0;
+            Player p = Elites.Player0;
+            if (p == null || p.assignedSkills == null) return 0;
+            foreach (Player.SkillState s in p.assignedSkills)
+            {
+                if (s == null || string.IsNullOrEmpty(s.skillID)) continue;
+                total++;
+                if (Infusion.IsPure(s.skillID)) pure++;
+            }
+            return pure;
+        }
+
         internal static string ForRival(string prefix)
         {
+            int total, pure = PureCount(out total);
+            if (pure > 0 && pure == total) return PhilosophersRobe.Worn
+                ? Pick("Every arcana Pure AND blood-red? You finished the Great Work. Why are you even fighting me?", "Crimson and white... the Philosopher's colours. I'm in trouble.")
+                : Pick("All your arcana are white... Pure? Nobody gets them all Pure. Nobody!", "Pure, every one of them. Is that even legal in the league?");
+            if (pure > 0) return Pick("That white arcana... it's hunting for what I'm weak to. Creepy.", "A Pure arcana? So you've been collecting every element. Show-off.");
             PrimordialRobe r = PrimordialRobes.Worn;
             if (r != null && r.Prefix == prefix)
                 return Pick("That robe... you beat the " + r.Element + " Archon? Then even my own element is on your side. Unfair!",
@@ -32,6 +52,9 @@ namespace WolHybridBosses
 
         internal static string ForArchon(string prefix)
         {
+            int total, pure = PureCount(out total);
+            if (pure > 0 && pure == total) return Pick("Every arcana Pure. You carry all of us at once... and none of us owns you.", "White arcana, all of them. Our parent's art. You were not meant to master it.");
+            if (pure > 0) return Pick("That white arcana does not answer to me, or to any of my siblings. It answers to weakness.", "A Pure arcana. It will find my weak element, I suppose. Let it try.");
             PrimordialRobe r = PrimordialRobes.Worn;
             if (r != null && r.Prefix == prefix) return Pick("You come wearing my essence. Bold... or foolish.", "That robe was woven from me. I want it back.");
             if (r != null) return Pick("My sibling's robe. You have beaten one of us. You will not beat another.", "You wear the " + r.Element + " Archon's skin. It will not save you from mine.");

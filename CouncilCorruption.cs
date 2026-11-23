@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -50,9 +50,13 @@ namespace WolHybridBosses
         // Which element this tier's member is infused with (null = not infused).
         internal static ElementType? CouncilInfusion(int tier, string bossKey)
         {
-            if (!Plugin.InfusedCouncil.Value || Level.isBossRushMode || tier <= 0) return null;
+            if (!Plugin.InfusedCouncil.Value || Level.isBossRushMode) return null;
             if (CouncilVariant(tier) != StageVariant.None) return null; // never stacks with a variant member
             ElementType? own = OwnElement(bossKey);
+            // v2.1.0: a tier whose first variant stage is Infused: its member takes that stage's second element (any tier).
+            ElementType? fromStage = InfusedStages.CouncilElement(tier);
+            if (fromStage.HasValue && (!own.HasValue || Infusion.Name(own.Value) != Infusion.Name(fromStage.Value))) return fromStage;
+            if (tier <= 0) return null;
             float chance = (tier == 1 ? 0.15f : 0.25f) + (GameController.loopCount >= 1 ? 0.2f : 0f);
             unchecked
             {
@@ -188,6 +192,36 @@ namespace WolHybridBosses
                         "You've got real spark, wizard! Back to the storm for us... for now." } } },
         };
 
+        // v2.2.0: a Purified member (a Pure tier): they've seen the elements fused and want all of them at once.
+        static readonly Dictionary<string, string[][]> PureLines = new Dictionary<string, string[][]>
+        {
+            { "FireBoss", new[] {
+                new[] { "Just fire? Please. Since the elements fused, I can feel ALL of them in my palms. Isn't it wonderful?",
+                        "Let's see if you can handle every flavour at once, wizard!" },
+                new[] { "Whew... every element at once is a lot of heat, even for me.",
+                        "Maybe I'll keep it to one flame for a while. You were brilliant out there!" } } },
+            { "IceBoss", new[] {
+                new[] { "The elements have become one, and so, it seems, have I. Ice, flame, storm... all mine to command.",
+                        "Let us find out whether purity suits me better than frost." },
+                new[] { "Hm. Purity is... colder than I expected. Ironic.",
+                        "I shall return to my ice and think on it. Well fought, wizard." } } },
+            { "EarthBoss", new[] {
+                new[] { "Everything's fused now, kid! Stone, wind, sparks, the works! I'm a whole landslide of everything!",
+                        "Plant your feet. This is gonna get messy!" },
+                new[] { "Ha! Too many elements for one old rock. My head's still spinning.",
+                        "Good fight, kid. Back to solid ground for me." } } },
+            { "AirBoss", new[] {
+                new[] { "Every element blowing through me at once! It's the best breeze I've ever felt!",
+                        "Catch me if you can... if you can even tell what's coming!" },
+                new[] { "Whoosh... okay, maybe that was too many winds at once.",
+                        "You kept up with all of it! The breeze will do for me now." } } },
+            { "LightningBoss", new[] {
+                new[] { "Pure power! Every element at once, faster than any storm! We're unstoppable now!",
+                        "Ready? Because we sure are! All of it, all at once!" },
+                new[] { "Okay... purity is a LOT. Our circuits are fried.",
+                        "You've got the spark, wizard. Lightning's enough for us... for now!" } } },
+        };
+
         static readonly Dictionary<string, string[][]> RadiantLines = new Dictionary<string, string[][]>
         {
             { "FireBoss", new[] {
@@ -252,6 +286,7 @@ namespace WolHybridBosses
             {
                 case StageVariant.Radiant: return RadiantLines;
                 case StageVariant.Prism: return PrismLines;
+                case StageVariant.Pure: return PureLines; // v2.2.0
                 default: return ChaosLines;
             }
         }
@@ -326,12 +361,14 @@ namespace WolHybridBosses
 
         internal static void ToggleForce()
         {
-            // v0.8.0: ... -> Prism -> Infused (a random other element) -> off.
+            // v0.8.0: ... -> Prism -> Infused (a random other element) -> off. v2.3.5: Purified (Pure) before Infused.
             if (ForcedInfused) { ForcedInfused = false; Forced = StageVariant.None; }
             else if (Forced == StageVariant.None) Forced = StageVariant.Chaos;
             else if (Forced == StageVariant.Chaos && ArcanosBridge.Present) Forced = StageVariant.Radiant;
             else if (Forced == StageVariant.Radiant) Forced = StageVariant.Prism;
+            else if (Forced != StageVariant.Pure) Forced = StageVariant.Pure;
             else { Forced = StageVariant.None; ForcedInfused = true; }
+            try { IntroUI.Show("Council test: " + (ForcedInfused ? "Infused" : Forced == StageVariant.None ? "off" : Forced == StageVariant.Pure ? "Purified" : Forced.ToString()), "Every Council fight this session  ·  Ctrl+F12 jumps to this tier's Council", Color.white, null, 2.5f); } catch (Exception) { }
             Plugin.Log.LogInfo("COUNCIL variant forced: " + (ForcedInfused ? "Infused (every Council fight)" : Forced == StageVariant.None ? "OFF" : Forced + " (every Council fight)"));
             if (Forced == StageVariant.None && !ForcedInfused) return;
             foreach (BossRoomEventHandler room in UnityEngine.Object.FindObjectsOfType<BossRoomEventHandler>())
@@ -356,7 +393,8 @@ namespace WolHybridBosses
         {
             if (Forced != StageVariant.None) return Forced;
             if (!Plugin.CorruptedCouncil.Value) return StageVariant.None;
-            return ChaosRun.TierVariant(tier);
+            StageVariant tv = ChaosRun.TierVariant(tier);
+            return tv == StageVariant.Infused ? StageVariant.None : tv; // v2.1.0: an Infused tier infuses its member instead (v2.2.0: a Pure tier purifies it)
         }
 
         internal static bool IsCorrupted(int tier) { return CouncilVariant(tier) != StageVariant.None; }
@@ -733,6 +771,19 @@ namespace WolHybridBosses
                 if (preInfused) Infusion.SetPending(pick, Infused.Value);
                 return pick;
             }
+            if (Variant == StageVariant.Pure)
+            {
+                // v2.2.0: a Purified member's chest: an arcana of any element (unlocked, not held), infused with another.
+                List<string> any = new List<string>();
+                foreach (ArcanaDef d in ArcanaCatalog.Pool("Chaos")) if (d.Port == ArcanosPort.None && !any.Contains(d.SkillID)) any.Add(d.SkillID);
+                any.RemoveAll(id => !ArcanosBridge.Unlocked(id));
+                HashSet<string> held = TomiInfusion.HeldIds();
+                if (held != null) { List<string> notHeld = any.FindAll(id => !held.Contains(id)); if (notHeld.Count > 0) any = notHeld; }
+                if (any.Count == 0) return null;
+                string pick = any[UnityEngine.Random.Range(0, any.Count)];
+                Infusion.SetPending(pick, Infusion.RandomOther(pick));
+                return pick;
+            }
             List<string> list = new List<string>();
             if (Variant == StageVariant.Chaos) { if (LootManager.chaosSkillList != null) list.AddRange(LootManager.chaosSkillList); }
             else list.AddRange(ArcanosBridge.IdsOf(Variant));
@@ -853,7 +904,9 @@ namespace WolHybridBosses
                 entries.Add(ie);
             }
             string name = boss != null && !string.IsNullOrEmpty(boss.BossDisplayName) ? boss.BossDisplayName : "Council";
-            IntroUI.Show(vi.CouncilTitle + " " + name, element + " echoes  ·  " + element + " damage  ·  drops a " + element + " arcana", vi.Color, entries, 3f);
+            if (vi.Variant == StageVariant.Pure) // v2.2.0: a Purified member
+                IntroUI.Show(vi.CouncilTitle + " " + name, "Echoes of every element  ·  its attacks cycle through the elements  ·  drops an infused arcana", vi.Color, entries, 3f);
+            else IntroUI.Show(vi.CouncilTitle + " " + name, element + " echoes  ·  " + element + " damage  ·  drops a " + element + " arcana", vi.Color, entries, 3f);
             Plugin.Log.LogInfo("COUNCIL echoes: " + Rivals.ArcanaList(CouncilCorruption.Echoes));
         }
 

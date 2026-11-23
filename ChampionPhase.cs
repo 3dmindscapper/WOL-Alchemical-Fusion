@@ -44,7 +44,7 @@ namespace WolHybridBosses
             if (owner.movement != null) owner.movement.EndMovement();
             if (owner.health != null) owner.health.SetInvulnerabilityDuration(FreezeSeconds + 1f, false);
             try { CameraController.ShakeCamera(2f, true); } catch (Exception) { }
-            Burst(owner, mk.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(mk.Prefix));
+            Burst(owner, mk.Philosopher ? Philosopher.Colour : mk.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(mk.Prefix));
 
             string second = null;
             List<ArcanaDef> gained;
@@ -55,6 +55,13 @@ namespace WolHybridBosses
                 gained = Rivals.PickVaried(Others(ArcanaCatalog.Pool("Chaos")), 2, true);
                 newTitle = WhiteAlchemist.Name + ", Transmuted";
                 mk.GapMultiplier = 0.7f;
+            }
+            else if (mk.Philosopher)
+            {
+                // v2.3.0: the Philosopher projects: 2 more arcana of any element (all Rubedo), faster casts.
+                gained = Rivals.PickVaried(Others(ArcanaCatalog.Pool("Chaos")), 2, true);
+                newTitle = Philosopher.SolveTitle; // v2.3.1: Solve, the first motion
+                mk.GapMultiplier = 0.65f;
             }
             else if (mk.Prefix == "Chaos")
             {

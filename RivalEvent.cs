@@ -404,7 +404,7 @@ namespace WolHybridBosses
             return c != null && !c.isTrigger && ((1 << c.gameObject.layer) & WallMask) != 0 && c.GetComponentInParent<Player>() == null && c.GetComponentInParent<Enemy>() == null;
         }
 
-        static bool Blocked(Room r, Vector2 from, Vector2 to)
+        internal static bool Blocked(Room r, Vector2 from, Vector2 to) // v1.1.12: also Tomix's spot at the merchant
         {
             foreach (Collider2D c in Physics2D.OverlapCircleAll(to, 0.8f))
             {

@@ -78,7 +78,7 @@ namespace WolHybridBosses
         {
             yield return null;
             yield return null;
-            ArenaTint.ApplyFor(prefix, FinalRun.Alchemist);
+            if (FinalRun.Philosopher) ArenaTint.Apply("Rubedo", Philosopher.Colour, true); else ArenaTint.ApplyFor(prefix, FinalRun.Alchemist); // v2.3.0
         }
 
         void HideSuraEarly(Traverse tr)
@@ -125,7 +125,7 @@ namespace WolHybridBosses
             // v1.1.1: the champion's own entrance: the torches light, a flash on the empty throne, then it appears.
             yield return StartCoroutine(LightTorches());
             // v1.1.1: the room takes the champion's colours.
-            ArenaTint.ApplyFor(prefix, FinalRun.Alchemist); // second pass: lit torches, anything turned on since
+            if (FinalRun.Philosopher) ArenaTint.Apply("Rubedo", Philosopher.Colour, true); else ArenaTint.ApplyFor(prefix, FinalRun.Alchemist); // second pass: lit torches, anything turned on since
             try { CameraController cam = CameraController.Instance; if (cam != null) cam.OverrideAndMoveCameraToLocation(sura.transform, null, 2f, true, false, false, false); } catch (Exception) { }
             yield return new WaitForSeconds(0.6f);
             ArcanosBridge.Fx("Teletransporte", pos);
@@ -138,16 +138,19 @@ namespace WolHybridBosses
                 yield break;
             }
             championSpawned = true;
-            bool alchemist = FinalRun.Alchemist;
+            bool alchemist = FinalRun.Alchemist, philosopher = FinalRun.Philosopher;
             RivalMarker cm = champion.GetComponent<RivalMarker>();
-            if (cm != null) cm.Alchemist = alchemist; // v1.1.0: set before its Start (the hostile setup reads it)
+            if (cm != null) { cm.Alchemist = alchemist; cm.Philosopher = philosopher; } // v1.1.0: set before its Start (the hostile setup reads it)
             yield return null; // its Start + hostile setup
             yield return null;
-            if (alchemist) yield return StartCoroutine(WhiteAlchemist.Monologue(champion)); // v1.1.1: it introduces itself
+            if (philosopher && champion != null) Philosopher.Setup(champion); // v2.3.0: crimson and gold, every attack Rubedo
+            if (philosopher) yield return StartCoroutine(Philosopher.Monologue(champion));
+            else if (alchemist) yield return StartCoroutine(WhiteAlchemist.Monologue(champion)); // v1.1.1: it introduces itself
             else if (champion != null) yield return StartCoroutine(ChampionSpeech.Monologue(champion, title, ArchonLines.IntroLines(prefix), ElementalGiants.ElementColor(prefix))); // v1.1.1: so does an Archon
             if (champion == null) yield break;
-            yield return StartCoroutine(Rivals.Intro(champion, title, alchemist ? "Final Champion  ·  the essence of every element" : "Final Champion"));
-            if (alchemist && champion != null)
+            yield return StartCoroutine(Rivals.Intro(champion, title, philosopher ? "The true final boss  ·  the one who finished the Work first" : alchemist ? "Final Champion  ·  the essence of every element" : "Final Champion"));
+            if (philosopher) { } // its own lines (PhilosopherFight)
+            else if (alchemist && champion != null)
             {
                 RivalBanter b = champion.gameObject.AddComponent<RivalBanter>(); // half-health and defeat lines
                 b.Voice = RivalVoice.Primordial;
@@ -196,7 +199,8 @@ namespace WolHybridBosses
             Plugin.Log.LogInfo("FINAL champion defeated: handing the victory to the room (normal ending, Chaos arcana unlock)");
             yield return new WaitForSeconds(1.5f); // let the champion's death play
             FinalChampionBadge.Hide();
-            if (FinalRun.Alchemist) try { WhiteAlchemist.Rewards(); } catch (Exception ex) { Plugin.Log.LogWarning("ALCHEMIST rewards failed: " + ex.Message); }
+            if (FinalRun.Philosopher) try { Philosopher.Rewards(); } catch (Exception ex) { Plugin.Log.LogWarning("PHILOSOPHER rewards failed: " + ex.Message); } // v2.3.0
+            else if (FinalRun.Alchemist) try { WhiteAlchemist.Rewards(); } catch (Exception ex) { Plugin.Log.LogWarning("ALCHEMIST rewards failed: " + ex.Message); }
             else try { PrimordialRobes.Unlock(prefix); } catch (Exception ex) { Plugin.Log.LogWarning("ROBES unlock failed: " + ex.Message); } // v1.1.1: its element's robe
             if (sura == null) yield break;
             Traverse ts = Traverse.Create(sura);
@@ -216,6 +220,7 @@ namespace WolHybridBosses
             if (sura != null && !tr.Field("bossDefeated").GetValue<bool>())
                 Plugin.Log.LogWarning("FINAL victory not declared yet (Sura state " + (sura.fsm != null ? sura.fsm.currentStateName : "?") + ")");
             else Plugin.Log.LogInfo("FINAL victory declared");
+            RunSummary.Champion = title; // v1.1.9: on the end screen's run summary
             yield return StartCoroutine(ChampionEpilogue.Play(prefix, FinalRun.Alchemist, title)); // v1.1.1: its own ending
         }
     }
@@ -229,6 +234,7 @@ namespace WolHybridBosses
 
         internal static string ChampionPrefix { get; private set; }
         internal static bool Alchemist { get; private set; } // v1.1.0: the White Alchemist (prefix "Chaos": every element)
+        internal static bool Philosopher { get; private set; } // v2.3.0: the Philosopher (prefix "Chaos"), once the Work is complete
 
         // Per-run seed: other per-run decisions (which stages are Chaos) are derived from it, so the loading-screen
         // board and the stage generator always agree.
@@ -239,6 +245,7 @@ namespace WolHybridBosses
             get
             {
                 if (ChampionPrefix == null) return null;
+                if (Philosopher) return WolHybridBosses.Philosopher.Name; // v2.3.0
                 if (Alchemist) return WhiteAlchemist.Name;
                 return ChampionPrefix == "Chaos" ? "Chaos Sovereign" : ElementalGiants.ElementColorName(ChampionPrefix) + " Archon";
             }
@@ -267,8 +274,17 @@ namespace WolHybridBosses
             runKey = key;
             Seed = UnityEngine.Random.Range(1, int.MaxValue);
             if (Plugin.FinalChampions.Value && UnityEngine.Random.value < Plugin.FinalChampionChance.Value) Pick();
-            else { ChampionPrefix = null; Alchemist = false; }
+            else { ChampionPrefix = null; Alchemist = false; Philosopher = false; }
             Plugin.Log.LogInfo("FINAL run roll (" + key + "): " + (ChampionPrefix == null ? "Sura" : ChampionTitle));
+        }
+
+        // v2.3.0 test key: the Philosopher in the next final room.
+        internal static void ForcePhilosopher()
+        {
+            Tick();
+            Philosopher = true;
+            Alchemist = false;
+            ChampionPrefix = "Chaos";
         }
 
         // v1.1.0 test key (Alt+F12): the White Alchemist in the next final room.
@@ -276,6 +292,7 @@ namespace WolHybridBosses
         {
             Tick();
             Alchemist = true;
+            Philosopher = false;
             ChampionPrefix = "Chaos";
         }
 
@@ -284,6 +301,7 @@ namespace WolHybridBosses
         {
             Tick();
             Alchemist = false;
+            Philosopher = false;
             ChampionPrefix = UnityEngine.Random.value < 0.2f ? "Chaos" : Archons.MaybeVariant(ElementalGiants.RandomPrefix());
         }
 
@@ -295,6 +313,9 @@ namespace WolHybridBosses
 
         static void Pick()
         {
+            // v2.3.0: once the Great Work is complete, the Philosopher may take the final room first.
+            Philosopher = Rubedo.Fused && UnityEngine.Random.value < Plugin.PhilosopherChance.Value;
+            if (Philosopher) { Alchemist = false; ChampionPrefix = "Chaos"; return; }
             Alchemist = UnityEngine.Random.value < Plugin.AlchemistChance.Value;
             if (Alchemist) { ChampionPrefix = "Chaos"; return; }
             ChampionPrefix = UnityEngine.Random.value < Plugin.FinalChaosChance.Value ? "Chaos" : Archons.MaybeVariant(ElementalGiants.RandomPrefix());
@@ -333,7 +354,7 @@ namespace WolHybridBosses
                 if (existing != null) UnityEngine.Object.Destroy(existing.gameObject);
                 string prefix = FinalRun.ChampionPrefix;
                 bool champion = prefix != null;
-                Color el = champion ? (FinalRun.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix)) : Color.white;
+                Color el = champion ? (FinalRun.Philosopher ? Philosopher.Colour : FinalRun.Alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix)) : Color.white;
                 foreach (Image img in circle.GetComponentsInChildren<Image>(true))
                 {
                     if (img == dimmer || img.name.Contains("Dimmer")) continue;
@@ -350,14 +371,14 @@ namespace WolHybridBosses
                             img.enabled = true;                                 // her portrait behind the Chaos symbol by default)
                             // v1.1.1: a recoloured Sura in the champion's palette (pure white for the Primordial
                             // Alchemist, the element's ramp for an Archon); the old tint if the twin can't be made.
-                            string ramp = FinalRun.Alchemist ? "Pure" : ArchonLook.RampForPrefix(prefix);
+                            string ramp = FinalRun.Philosopher ? "Rubedo" : FinalRun.Alchemist ? "Pure" : ArchonLook.RampForPrefix(prefix);
                             Sprite twin = ramp != null ? RecolorEngine.Twin(originalSprite[img], ramp) : null;
                             if (twin != null) { img.sprite = twin; img.color = o.Key; }
                             else img.color = Multiply(o.Key, Color.Lerp(Color.white, el, 0.7f));
                             BoardMarksFor(__instance).Add(img, img.color, null, true); // keep it shown if the board toggles it
                             break;
                         case "BossCircleInner": img.color = Multiply(o.Key, Color.Lerp(el, Color.black, 0.35f)); break;
-                        case "ChaosIcon": img.enabled = prefix == "Chaos" && !FinalRun.Alchemist; break;
+                        case "ChaosIcon": img.enabled = prefix == "Chaos" && !FinalRun.Alchemist && !FinalRun.Philosopher; break;
                         default: if (img.transform == circle) img.color = Multiply(o.Key, el); break;              // the ring
                     }
                 }

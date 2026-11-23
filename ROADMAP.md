@@ -151,6 +151,133 @@ Future ideas, none scheduled. Sizes are rough (S / M / L).
   - support for translations
 - **Relic fusion at Tomi (L)** and an **alchemist's journal (S)**.
 
+### Expansion: Magnum Opus 💬
+*The alchemist's "Great Work", in three parts: the end of the infusion collection (**Albedo**, the white stage, built in 2.0.0), the world it changes (**the Unbound Elements**, built in 2.1.0), and the Alchemist's answer to a Pure wizard (**Rubedo**, the red stage that completes the Work: concept below, waiting for a go-ahead).*
+
+**Decisions so far:**
+- Infused stages share the Chaos stage roll: once unlocked, a variant stage can come out Infused, alongside Chaos / Radiant / Prism.
+- Their loading-board squares show both element icons.
+- Pure versions are a generalist, not the best pick everywhere, and rare; details below. Two linked additions for players who have mastered infusion: **Pure versions** of arcana (the end of the infusion collection) and **infused stages** (the world changed by the Alchemist's defeat). Sizes are rough.
+
+#### 1. Albedo: Pure versions (M) — built in 2.0.0 🧪
+**The idea:** an arcana with every dual version unlocked can become alchemically **Pure**: white, shot through with every element, and on each hit it strikes with whatever element the target is weakest to.
+
+- **Unlock rule:** every base element (Fire, Water or Ice, Earth, Wind, Thunder, Chaos: Water and Ice count as one since 2.3.3) unlocked as a single version of that arcana, its own element aside (5 for an elemental arcana, 6 for a neutral one). Every dual pair then exists, since pairs come from singles. Radiant and Prism count as a bonus, not a requirement, so players without WoL Arcanos can finish. Per arcana, not global.
+- **Look:**
+  - The White Mantle's "Pure" colour scheme on the arcana's art, icon and card.
+  - A rotating mix of small accents from every element (the 1.1.5 accent effects, cycling).
+  - A soft white aura on the caster while it's cast (as the White Mantle's).
+- **On hit:** the game can report an enemy's damage multiplier for any element (`Health.GetElementalDamageModifier`, plus per-enemy resistances). The hit takes the element with the highest multiplier, along with its status, and plays that element's hit accent so the player sees which element exploited the weakness. Ties go to a cycle, so it doesn't always pick the same one.
+- **Signature:** a burst that hits with the target's two weakest elements (reusing the 1.1.13 dual-signature split), or every element for a small share each (to decide).
+- **Choosing it:** a new option in Tomix's book at home ("Pure", after the duals), and in Nocturne's Alchemist preset. It can't be infused further in a run, and un-infusing it in a run works as for any version.
+- **Balance (decided): the adaptive generalist.** Strong anywhere, never the best specialist:
+  - **No flat infusion bonus:** its only extra damage is the target's own weakness. Against an enemy with no weakness, a Pure hit is a plain hit, while a single infusion still gets +10% and full status.
+  - **Status at 60% of the usual chance:** a single infusion out-statuses it on its own element.
+  - **No Primordial robe bonus:** it has no fixed element. A robe plus a matching single infusion beats it on that element.
+  - **Rare:** all seven singles of one arcana, per arcana.
+  - **Unique:** it's the only version that adapts to each enemy, so it shines on mixed stages (infused stages above all) and against bosses with a clear weakness. Specialists win on stages whose element you know.
+- **Guidance:**
+  - Tomix's book shows progress per arcana ("Pure: 5 / 7 elements") in the version line.
+  - The element page counters could show "N pure" at home.
+  - A card and a Tomix line when the first Pure version unlocks.
+  - A glossary entry, and a run-summary line when one unlocks during a run.
+- **Reuses:** InfusionUnlocks (one more option), the "Pure" ramp, InfusionAccents, DualSignature, the card description patch.
+- **Open questions:** should a Pure version ever drop in a run, or only be chosen at home? Does the White Mantle stack with it (probably yes, it's the Alchemist's robe)?
+
+#### 2. The Unbound Elements: infused stages (L) — built in 2.1.0 🧪
+**The idea:** beating the Primordial Alchemist's true form (every Archon robe owned) ends with him saying something like *"...and now the elements are free to roam and merge as they wish."* From then on, stages can be **infused**: two elements merged, with enemies, giants and rivals built from both.
+
+- **How often (decided):** the variant stage roll, which today picks Chaos / Radiant / Prism, gains an Infused outcome once unlocked, with its own share in the modifiers menu.
+- **Unlock:**
+  - The true-form victory sets a progress flag (`elements.unbound`).
+  - The epilogue gets the extra line, and the ending card names the change ("The Unbound Elements").
+  - Back in the Hub, a card announces it, and Tomix and the League board each get a line.
+  - The modifiers menu gains an "Infused stages" chance row, and the glossary an entry.
+  - Until it's unlocked, the glossary can tease it ("Beat the Alchemist's true form to find out what happens when the elements are freed").
+- **The stage:** a pair per stage, for example Fire + Ice or Earth + Thunder, picked from the run seed like Chaos stages. Never the stage's own element twice; the stage's own element is usually one half.
+  - **Tiles:** the 1.1.13 two-tone colours (first element in the shadows, second in the highlights) over the stage, using the variant-stage tile recolour.
+  - **Title and board:** "Infused Fire / Ice Ruins". The loading board square shows both element icons side by side, on a two-tone square.
+- **Enemies:**
+  - Humanoids and giants get both elements' looks and skills: giants install both elements' skill sets, regular enemies take one arcana of each.
+  - Attacks alternate between the two elements, the way dual infusion does, using the existing per-attack conversion.
+  - Elemental blobs, ghouls, coffins and cyclops show the two-tone look and switch element per attack.
+  - The Infused elite trait could become "Fused" here: both elements at once on its hits.
+- **Rivals and fights:**
+  - The stage's rival is a dual wizard with dual arcana (the Archon dual kit exists).
+  - Special mini-bosses match the pair.
+  - That section's Council member can be dual-infused (the infused Council exists for one element).
+- **Rewards:**
+  - Arcana drops and the merchant lean toward dual versions of the stage's pair, which unlock both singles.
+  - Better gold, like Chaos stages.
+  - Clearing one could count toward a bounty kind ("Clear an infused stage").
+- **Hints and states:**
+  - A stage-entry card explaining the pair: "Infused stage: Fire and Ice merged. Enemies use both elements; drops lean toward Fire / Ice versions."
+  - A run-summary line, a League board record ("infused stages cleared"), and a glossary entry.
+- **Reuses:** the variant-stage pipeline (plan, tile recolour, enemy arming, rewards, board marks), ElementalGiants, ElementalNeutrals, Grudges.DualKit, the infused Council, EliteMark, the two-tone ramp.
+- **Open questions:**
+  - How often per run (one per run at most to start)?
+  - Do Radiant and Prism ever join a pair?
+  - Should a later step let the player choose a pair, for example at the League board?
+
+#### 3. Rubedo: True Fusion (L) — built in 2.2.0 🧪
+**Decided:** the Mirror asks for every equipped arcana Pure, signature included (signatures can now be infused); the Pure board square shows the Chaos symbol mirrored, in white; enemy Pure attacks cycle the elements. Final reward: the **Philosopher's Robe** (crimson and gold; Pure arcana get full status chance and the +10% bonus). Built in 2.3.0 too: Purified Council members on Pure tiers, Pure comments from rivals and Archons, Rubedo looks for Pure arcana in the Philosopher's Robe, and **the Philosopher** (the true final boss) with its reward, **the Philosopher's Stone** relic.
+*In alchemy, Rubedo (the reddening) is the last stage of the Great Work: the Philosopher's Stone, opposites fully united. Here it's the Alchemist meeting a wizard who has mastered Pure arcana, and the world that follows.*
+
+**The idea:**
+- The Primordial Alchemist notices Pure arcana.
+- A wizard who comes to it carrying only Pure arcana, in its own robe, makes it answer in kind: a fourth phase where it fights with Pure arcana too.
+- Beating that phase makes it declare that the elements have achieved true fusion. That unlocks **Pure stages**, where enemies can use any arcana.
+
+**A. The Alchemist notices Pure arcana (S)**
+- Its intro monologue already comments on one dual or infused arcana and your main element (WhiteAlchemist.Monologue). It gains Pure lines, chosen in order:
+  - **Some Pure arcana:** "You've made something white of it. Let's see if it holds."
+  - **Every equipped arcana Pure, but no White Mantle:** "All of it purified... yet you hide it under someone else's robe."
+  - **The Mirror** (every equipped arcana Pure *and* the White Mantle worn): "You wear my robe. You carry my work. Then you'll face all of it."
+- Gear reactions get a White Mantle + Pure line, and rivals and Archons get one passing Pure comment each.
+
+**B. The Mirror: its fourth phase (M)**
+- **Condition (decided below):** every equipped arcana that can be Pure is Pure, and the White Mantle is worn. Signatures don't count; basic and dash do. That makes it a real collection goal.
+- **When:** after the true form (third phase, at 25%), at about 10% health, it stops, speaks, and becomes **the Pure Alchemist**:
+  - its true form's element cycling ends and its look goes fully white, with a brighter aura;
+  - it heals to about 45%;
+  - the arena turns white, then gold-red as the phase goes on (the ArenaTint pass).
+- **Its arcana become Pure:** white attacks, and each hit strikes with the element *you* are weakest to (the same weakness pick, run against the player's health). Robes and resistances matter: a Primordial robe makes you resist its element, so it picks another. It also uses Pure signatures (the two weakest elements at once).
+- **From then on:** once the Mirror has been triggered, every later true-form fight also gets the fourth phase, whatever you carry (as you asked). The Mirror lines only play when the condition is met again.
+- **Victory:** last words ending "...and so the elements have achieved true fusion." The ending card reads **"True Fusion"** and unlocks Pure stages (progress flag `elements.fused`). The first such victory could also count on the League board and the run summary ("The Great Work is complete").
+- **Hints:**
+  - After the true-form victory, a Hub card or a Tomix line points at the next step ("It watched your Pure arcana. Bring it nothing but Pure, in its own robe...").
+  - The glossary teases it until unlocked.
+
+**C. Pure stages (L)**
+- **Roll:** like Infused stages, a share of the variant stage roll once unlocked (modifiers menu row, config share).
+- **Look:**
+  - Tiles, decorations and lights on the Pure ramp: pearl white with soft shadows, a little of the original kept.
+  - Titled "Pure ...".
+  - The loading-board square is white with the Chaos symbol recoloured onto the Pure ramp (or a small ring of every element's icon, to decide).
+- **Enemies:**
+  - Humanoids get one arcana from *any* element, giants two.
+  - Their attacks are Pure: each picks the element the player is weakest to, with that element's status at a reduced chance. Without a weakness they cycle through the elements.
+  - Two-tone looks don't apply: bodies and attacks are white with a touch of the element they last used (the Pure tint from 2.1.0).
+  - Elemental blobs, ghouls, coffins and cyclops cycle elements per attack.
+- **Rival:** a Pure wizard: all its arcana Pure, wearing a white robe.
+- **Council:** that section's member is **Purified**: white, its attacks Pure, and its echoes drawn from every element.
+- **Rewards:** the best of the variants. Chaos-level gold and drops, and infused drops twice as common in any element. Each infused pickup also gets you closer to Pure versions, since it unlocks that element's version for that arcana.
+- **Balance knobs:** status chance on enemy Pure attacks (start at 50% of normal), and arcana cooldown for regular enemies (x1.6, as Chaos). How often Pure stages appear sits below Infused by default.
+
+**Decisions to confirm:**
+- **Mirror condition:** all equipped non-signature arcana Pure (basic and dash included) plus the White Mantle (my recommendation), or only your three standard arcana Pure plus the Mantle (easier).
+- **Pure stage board icon:** the Pure-coloured Chaos symbol, or a ring of every element's icon.
+- **Enemy Pure picks:** against the player's weakest element (my recommendation, so robes matter), or always cycling.
+
+**Reuses:**
+- WhiteAlchemist.Monologue, GearReaction, ChampionPhase and AlchemistTrueForm (the phase pattern), ChampionEpilogue, ArenaTint.
+- Albedo's weakness pick and DualSignature for enemy-side Pure, the "Pure" ramp and Pure tint.
+- The variant pipeline from Infused stages (Split share, tiles via RampKey, CastPool, TintBody, board marks, Council hooks).
+
+**Size and order:** A is small; B is medium (one more phase on the existing true form); C is large but mostly mirrors Infused stages. Order: A and B together (one release), then C.
+#### How they fit together
+Pure versions are the personal goal (finish an arcana's collection). Infused stages are the world-changing reward (finish the Alchemist). The two feed each other: infused stages drop dual versions of their pair, which speeds up Pure unlocks. Together they make the post-game loop: collect, master, then face a world where the elements mix freely. Suggested order: Pure versions first (self-contained, mostly reuse), then infused stages (larger, touches stage generation).
+
 ### Set aside ⏸
 - Variant stage hazards (stages are built around their own hazards).
 - An ailment bridge to WoL Arcanos (its ailments are tied to specific arcana, not elements).
@@ -243,6 +370,14 @@ Future ideas, none scheduled. Sizes are rough (S / M / L).
 | Alt+5 | Hard rival portal that always holds an Archon |
 | Alt+6 | Instakill on / off (every enemy at 1 HP) |
 | Alt+7 | Every Primordial robe for this session, then the Primordial Alchemist final (its true form) |
+| Alt+0 | Pure pack: every equipped arcana gets every element unlocked and is set Pure (test mode, not saved) |
+| Alt+- | The Unbound Elements on / off for the session (infused stages; Shift+F11 on a stage cycles to Infused) |
+| Alt+= | Rubedo on / off for the session (the Alchemist's fourth phase always on, Pure stages possible; Shift+F11 cycles to Pure) |
+| Alt+P | The Philosopher in the final room (jumps there; from inside a run) |
+| Alt+O | The final champion to just under its next phase (second phase, true form, the Pure Alchemist / Azoth's Coagula); one hit starts it, after the last it's left at 1 HP |
+| Alt+R | Every mod robe unlocked in the wardrobe for the session (on by default with the test hotkeys) |
+| Alt+8 | Dual signature pack (in a run): a dual arcana of each element whose signature you own, as cards around you, with the meter full |
+| Alt+9 | Fill the signature meter |
 | (any, hotkeys on) | Test mode: no unlocks are saved this session (mod progress files, the game's arcana unlocks, the final Chaos arcana) |
 | F11 | Rival portal beside you (cycles elements) |
 | Shift+F11 | Toggle the variant on the current stage |

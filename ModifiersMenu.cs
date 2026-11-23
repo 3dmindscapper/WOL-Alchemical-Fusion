@@ -58,6 +58,32 @@ namespace WolHybridBosses
                 items = new List<Item>
                 {
                     Steps("Chaos / variant stages", Plugin.ChaosStageChance, new[] { 0f, 0.1f, 0.15f, 0.25f, 0.4f }, true),
+                    new Item // v2.2.0
+                    {
+                        Label = "Pure stages (share of variant stages)",
+                        Value = () => !Rubedo.Fused ? "Locked (complete the Great Work)" : Plugin.VariantPureShare.Value <= 0f ? "Off" : Plugin.VariantPureShare.Value < 0.2f ? "Rare" : Plugin.VariantPureShare.Value < 0.5f ? "Common" : "Most",
+                        Change = d =>
+                        {
+                            if (!Rubedo.Fused) return;
+                            float[] steps = { 0f, 0.1f, 0.25f, 1f };
+                            int i = 0; float best = float.MaxValue;
+                            for (int k = 0; k < steps.Length; k++) { float diff = Mathf.Abs(steps[k] - Plugin.VariantPureShare.Value); if (diff < best) { best = diff; i = k; } }
+                            Plugin.VariantPureShare.Value = steps[(i + d + steps.Length) % steps.Length];
+                        }
+                    },
+                    new Item // v2.1.0
+                    {
+                        Label = "Infused stages (share of variant stages)",
+                        Value = () => !InfusedStages.Unlocked ? "Locked (free the elements first)" : Plugin.VariantInfusedShare.Value <= 0f ? "Off" : Plugin.VariantInfusedShare.Value < 0.3f ? "Rare" : Plugin.VariantInfusedShare.Value < 0.6f ? "Common" : "Most",
+                        Change = d =>
+                        {
+                            if (!InfusedStages.Unlocked) return;
+                            float[] steps = { 0f, 0.2f, 0.4f, 1f };
+                            int i = 0; float best = float.MaxValue;
+                            for (int k = 0; k < steps.Length; k++) { float diff = Mathf.Abs(steps[k] - Plugin.VariantInfusedShare.Value); if (diff < best) { best = diff; i = k; } }
+                            Plugin.VariantInfusedShare.Value = steps[(i + d + steps.Length) % steps.Length];
+                        }
+                    },
                     Toggle("Elemental giants", Plugin.ElementalGiants),
                     Steps("Elemental coffins, cyclops, blobs, ghouls", Plugin.ElementalNeutralChance, new[] { 0f, 0.3f, 0.6f, 1f }, true),
                     Steps("Special mini-bosses", Plugin.MinibossFightChance, new[] { 0f, 0.15f, 0.3f, 0.5f, 1f }, true),
@@ -73,6 +99,19 @@ namespace WolHybridBosses
                     Toggle("Bounties", Plugin.BountiesEnabled),
                     Toggle("Nocturne's shuffle is free", Plugin.NocturneFree),
                     Steps("Primordial Alchemist (of final champions)", Plugin.AlchemistChance, new[] { 0f, 0.15f, 0.25f, 0.5f }, true),
+                    new Item // v2.3.0
+                    {
+                        Label = "The Philosopher (of final champions)",
+                        Value = () => !Rubedo.Fused ? "Locked (complete the Great Work)" : Plugin.PhilosopherChance.Value <= 0f ? "Off" : Mathf.RoundToInt(Plugin.PhilosopherChance.Value * 100f) + "%",
+                        Change = d =>
+                        {
+                            if (!Rubedo.Fused) return;
+                            float[] steps = { 0f, 0.1f, 0.2f, 0.4f };
+                            int i = 0; float best = float.MaxValue;
+                            for (int k = 0; k < steps.Length; k++) { float diff = Mathf.Abs(steps[k] - Plugin.PhilosopherChance.Value); if (diff < best) { best = diff; i = k; } }
+                            Plugin.PhilosopherChance.Value = steps[(i + d + steps.Length) % steps.Length];
+                        }
+                    },
                     Steps("Rival tournaments", Plugin.TournamentChance, new[] { 0f, 0.1f, 0.15f, 0.3f }, true),
                     Steps("Rival team matches", Plugin.TeamMatchChance, new[] { 0f, 0.1f, 0.15f, 0.3f }, true),
                     new Item { Label = "White Mantle", Value = () => !WhiteMantle.Unlocked ? "Locked (beat the Primordial Alchemist)" : MantleRobe.Registered ? (WhiteMantle.Worn ? "Worn (wardrobe robe)" : "In the wardrobe") : WhiteMantle.Worn ? "Worn" : "Off", Change = d => WhiteMantle.Toggle() },

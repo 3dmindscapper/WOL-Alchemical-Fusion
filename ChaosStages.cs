@@ -22,6 +22,7 @@ namespace WolHybridBosses
         public string Name;
         public float TargetHue = -1f, HueSpread = 0.1f, Saturation = 1f, SatFloor, Value = 1f, ValueLift;
         public bool Rainbow;
+        public string RampKey; // v2.1.0: an Infused stage's two-tone ramp ("Fire+Water"): tiles mapped onto it by brightness
         public Color SpriteTint, LightTint;
 
         public ChaosVariant(string name, Color sprite, Color light)
@@ -116,6 +117,7 @@ namespace WolHybridBosses
 
         static readonly Dictionary<Renderer, Material[]> origMaterials = new Dictionary<Renderer, Material[]>();
         static readonly Dictionary<SpriteRenderer, Color> origSpriteColors = new Dictionary<SpriteRenderer, Color>();
+        static readonly Dictionary<SpriteRenderer, Sprite> origDecorSprites = new Dictionary<SpriteRenderer, Sprite>(); // v2.3.4
         static readonly Dictionary<Light, Color> origLights = new Dictionary<Light, Color>();
         static readonly Dictionary<string, Material> materialCache = new Dictionary<string, Material>();
         static readonly Dictionary<string, Texture2D> textureCache = new Dictionary<string, Texture2D>();
@@ -137,6 +139,8 @@ namespace WolHybridBosses
             if (Active == null) next = StageVariant.Chaos;
             else if (activeVariant == StageVariant.Chaos && ArcanosBridge.Present) next = StageVariant.Radiant;
             else if (activeVariant == StageVariant.Radiant) next = StageVariant.Prism;
+            else if (activeVariant != StageVariant.Infused && activeVariant != StageVariant.Pure) next = StageVariant.Infused; // v2.1.0
+            else if (activeVariant == StageVariant.Infused) next = StageVariant.Pure; // v2.2.0
             else next = StageVariant.None;
             Revert();
             if (next == StageVariant.None) { planned = false; Plugin.Log.LogInfo("CHAOS stage: off (test)"); return; }
@@ -158,9 +162,15 @@ namespace WolHybridBosses
             // Hand-built boss floors may not keep their tiles under "Meshes": there (visualOnly) any non-body mesh counts.
             bool anyStageMesh = false;
             foreach (MeshRenderer mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>()) if (IsStageMesh(mr)) { anyStageMesh = true; break; }
+            List<string> skippedMeshes = new List<string>(); // v2.3.4: textured meshes left out (diagnostic, for missed tiles)
             foreach (MeshRenderer mr in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
             {
-                if (anyStageMesh ? !IsStageMesh(mr) : (!visualOnly || mr.GetComponentInParent<Entity>() != null || mr.GetComponentInParent<Canvas>() != null)) continue;
+                if (anyStageMesh ? !IsStageMesh(mr) : (!visualOnly || mr.GetComponentInParent<Entity>() != null || mr.GetComponentInParent<Canvas>() != null))
+                {
+                    if (skippedMeshes.Count < 8 && mr != null && mr.sharedMaterial != null && mr.sharedMaterial.mainTexture != null && mr.GetComponentInParent<Entity>() == null && mr.GetComponentInParent<Canvas>() == null)
+                        skippedMeshes.Add(mr.name + "(" + (mr.transform.parent != null ? mr.transform.parent.name : "-") + ")");
+                    continue;
+                }
                 Material[] mats = mr.sharedMaterials;
                 Material[] swapped = new Material[mats.Length];
                 bool any = false;
@@ -181,6 +191,13 @@ namespace WolHybridBosses
                 {
                     // v1.1.3: NPCs (merchants, Tomi), their wares, chests and portals keep their colours too (ArenaTint.Skip).
                     if (sr == null || ArenaTint.Skip(sr)) continue;
+                    // v2.3.4: Infused / Pure stages: decorations onto the stage's ramp too (a light multiply left them
+                    // looking uncoloured next to the recoloured floor). Palette-shaded or untwinnable ones keep the tint.
+                    if (v.RampKey != null && sr.sprite != null && !RecolorEngine.PaletteSprite(sr))
+                    {
+                        Sprite twin = RecolorEngine.Twin(sr.sprite, v.RampKey);
+                        if (twin != null) { origDecorSprites[sr] = sr.sprite; sr.sprite = twin; sprites++; continue; }
+                    }
                     origSpriteColors[sr] = sr.color;
                     sr.color = new Color(sr.color.r * v.SpriteTint.r, sr.color.g * v.SpriteTint.g, sr.color.b * v.SpriteTint.b, sr.color.a);
                     sprites++;
@@ -201,8 +218,15 @@ namespace WolHybridBosses
             {
                 AddRewards(which);
                 armed = ChaosEnemies.ArmAll();
+                if (which == StageVariant.Pure) PureStages.AnnounceStage(); // v2.2.0
+                if (which == StageVariant.Infused) // v2.1.0: what this stage is
+                {
+                    InfusedStages.Pair pair = InfusedStages.Current;
+                    BountyBoard.Announce("Infused stage  ·  " + pair.Names, "Two elements merged: enemies use both, attack by attack  ·  more gold, and drops lean toward " + pair.Names + " versions", 2f, 6f);
+                }
             }
 
+            if (skippedMeshes.Count > 0) Plugin.Log.LogInfo("CHAOS stage: textured meshes outside the stage's tiles, left as they are: " + string.Join(", ", skippedMeshes.ToArray()));
             Plugin.Log.LogInfo("CHAOS stage on (" + which + ") " + Level.tileSetName + ": " + meshes + " tile meshes, " + sprites + " decorations, " + lights + " lights, "
                 + armed + " enemies turned " + which + ", " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " ms");
         }
@@ -211,6 +235,8 @@ namespace WolHybridBosses
         {
             foreach (KeyValuePair<Renderer, Material[]> kv in origMaterials) if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
             foreach (KeyValuePair<SpriteRenderer, Color> kv in origSpriteColors) if (kv.Key != null) kv.Key.color = kv.Value;
+            foreach (KeyValuePair<SpriteRenderer, Sprite> kv in origDecorSprites) if (kv.Key != null) kv.Key.sprite = kv.Value;
+            origDecorSprites.Clear();
             foreach (KeyValuePair<Light, Color> kv in origLights) if (kv.Key != null) kv.Key.color = kv.Value;
             origMaterials.Clear(); origSpriteColors.Clear(); origLights.Clear();
             if (CouncilCorruption.CurrentBoss == null) { try { CouncilCorruption.RestoreTints(); CouncilCorruption.ClearTinted(); } catch (Exception) { } }
@@ -319,6 +345,13 @@ namespace WolHybridBosses
 
         static Color32 Shift(Color32 c, ChaosVariant v)
         {
+            if (v.RampKey != null)
+            {
+                // v2.1.0: Infused stages: the tile's brightness onto the pair's two-tone ramp, a little of the original kept.
+                Color src = c;
+                Color m = Color.Lerp(src, ElementRamps.Map(v.RampKey, src), 0.82f);
+                return new Color32((byte)(m.r * 255f), (byte)(m.g * 255f), (byte)(m.b * 255f), c.a);
+            }
             float h, s, val;
             Color.RGBToHSV(c, out h, out s, out val);
             if (v.Rainbow) h = Mathf.Repeat(h * 0.3f + val * 1.7f, 1f);
@@ -409,6 +442,7 @@ namespace WolHybridBosses
             // v0.6.1: only Chaos changes the body's element. Arcanos' Radiant / Prism element values are huge numbers
             // (e.g. -1896111776) the game's damage lookup can't handle: a Prism Coffin took no damage at all.
             if (v == StageVariant.Chaos) e.element = ElementType.Chaos;
+            if (v == StageVariant.Infused) e.element = InfusedStages.Current.ElA; // v2.1.0
 
             int idx = -1;
             if (v == StageVariant.Chaos)
@@ -421,7 +455,8 @@ namespace WolHybridBosses
 
             int arcana = 0;
             List<ArcanaDef> pool = Variants.CastPool(v);
-            if (pool.Count > 0) arcana = EnemyArcana.Give(e, Rivals.PickVaried(pool, 2, false));
+            if (v == StageVariant.Infused) arcana = EnemyArcana.Give(e, InfusedStages.GiantPicks()); // v2.1.0: one of each element
+            else if (pool.Count > 0) arcana = EnemyArcana.Give(e, Rivals.PickVaried(pool, 2, false));
             if (Plugin.GiantIntros.Value) GiantIntro.Attach(e, vi.Prefix, "");
             Plugin.Log.LogInfo("GIANT " + e.GetType().Name + " -> " + v + " giant, palette " + (idx < 0 ? "tint" : idx.ToString()) + ", arcana " + arcana);
         }
@@ -614,6 +649,15 @@ namespace WolHybridBosses
                     Image cimg = ci != null ? ci.GetComponent<Image>() : null;
                     if (cimg != null) chaosIcon = cimg.sprite;
                 }
+                // v2.1.0: each element's own icon, from its (possibly hidden) square on this board, for Infused squares.
+                Dictionary<string, Sprite> elementIcons = new Dictionary<string, Sprite>();
+                foreach (KeyValuePair<string, string> kv in new Dictionary<string, string> { { "Flame", "fireLevel0" }, { "Frost", "iceLevel0" }, { "Earth", "earthLevel0" }, { "Wind", "airLevel0" }, { "Thunder", "lightningLevel0" } })
+                {
+                    RectTransform sq = tr.Field(kv.Value).GetValue() as RectTransform;
+                    if (sq == null) continue;
+                    foreach (Image img in sq.GetComponentsInChildren<Image>(true))
+                        if (img.transform != sq && !skip.Contains(img) && img.sprite != null) { elementIcons[kv.Key] = img.sprite; break; }
+                }
                 int chaosMarked = 0, councilMarked = 0, k = 0;
                 // Regular stage squares in order (boss circles skipped, in case the list holds them): k-th square =
                 // tier k / regular, stage k % regular, the same numbering the stage itself uses.
@@ -625,6 +669,40 @@ namespace WolHybridBosses
                     if (!loggedSquare) { loggedSquare = true; LogLayout(s, skip); }
                     StageVariant sv = ChaosRun.VariantOf(tier, stage);
                     if (sv == StageVariant.None) continue;
+                    if (sv == StageVariant.Pure)
+                    {
+                        // v2.2.0: a white square with the Chaos symbol mirrored, in white.
+                        foreach (Image img in s.GetComponentsInChildren<Image>(true))
+                        {
+                            if (skip.Contains(img)) continue;
+                            if (img.transform == s) marks.Add(img, PureStages.Info.BoardSquare, null);
+                            else { marks.Add(img, Color.white, chaosIcon); marks.Mirror(img); }
+                        }
+                        chaosMarked++;
+                        continue;
+                    }
+                    if (sv == StageVariant.Infused)
+                    {
+                        // v2.1.0: a two-tone square with both elements' icons side by side.
+                        InfusedStages.Pair pair = InfusedStages.PairFor(tier, stage);
+                        VariantInfo ivi = InfusedStages.InfoFor(pair);
+                        Sprite ia, ib;
+                        elementIcons.TryGetValue(pair.A, out ia); elementIcons.TryGetValue(pair.B, out ib);
+                        Image iconImg = null;
+                        foreach (Image img in s.GetComponentsInChildren<Image>(true))
+                        {
+                            if (skip.Contains(img)) continue;
+                            if (img.transform == s) marks.Add(img, ivi.BoardSquare, null);
+                            else if (iconImg == null) iconImg = img;
+                        }
+                        if (iconImg != null)
+                        {
+                            marks.Add(iconImg, ElementalGiants.ElementColor(pair.A) * 0.4f + Color.white * 0.6f, ia);
+                            marks.Pair(iconImg, ib, ElementalGiants.ElementColor(pair.B) * 0.4f + Color.white * 0.6f);
+                        }
+                        chaosMarked++;
+                        continue;
+                    }
                     // v0.6.0: the variant's square colour and icon (Chaos symbol; Arcanos' Radiant / Prism icons).
                     VariantInfo vi = Variants.Info(sv);
                     Sprite icon = sv == StageVariant.Chaos ? chaosIcon : (ArcanosBridge.Icon(sv) ?? chaosIcon);
@@ -679,7 +757,7 @@ namespace WolHybridBosses
                     for (int q = 0; q < k; q++)
                     {
                         StageVariant qv = ChaosRun.VariantOf(q / regular, q % regular);
-                        squaresPlan.Add(qv == StageVariant.None ? "." : qv == StageVariant.Chaos ? "C" : qv == StageVariant.Radiant ? "R" : "P");
+                        squaresPlan.Add(qv == StageVariant.None ? "." : qv == StageVariant.Chaos ? "C" : qv == StageVariant.Radiant ? "R" : qv == StageVariant.Infused ? "I" : qv == StageVariant.Pure ? "W" : "P");
                     }
                     Plugin.Log.LogInfo("CHAOS board plan: squares " + string.Join("", squaresPlan.ToArray()) + " | council " + string.Join(", ", plan.ToArray()));
                 }
@@ -719,6 +797,44 @@ namespace WolHybridBosses
         {
             foreach (Mark m in marks) if (m.Img != null) { m.Img.color = m.OrigColor; m.Img.sprite = m.OrigSprite; if (m.Show) m.Img.enabled = m.OrigEnabled; }
             marks.Clear();
+            foreach (KeyValuePair<RectTransform, Vector2> kv in moved) if (kv.Key != null) kv.Key.anchoredPosition = kv.Value;
+            moved.Clear();
+            foreach (GameObject go in extras) if (go != null) Destroy(go);
+            extras.Clear();
+            foreach (KeyValuePair<RectTransform, Vector3> kv in flipped) if (kv.Key != null) kv.Key.localScale = kv.Value;
+            flipped.Clear();
+        }
+
+        // v2.1.0: an Infused square's second icon: a copy of its icon beside it (both shifted apart), removed on Clear.
+        readonly Dictionary<RectTransform, Vector2> moved = new Dictionary<RectTransform, Vector2>();
+        readonly List<GameObject> extras = new List<GameObject>();
+
+        // v2.2.0: a Pure square's icon, flipped (restored on Clear).
+        readonly Dictionary<RectTransform, Vector3> flipped = new Dictionary<RectTransform, Vector3>();
+        internal void Mirror(Image icon)
+        {
+            if (icon == null) return;
+            RectTransform rt = icon.rectTransform;
+            if (flipped.ContainsKey(rt)) return;
+            flipped[rt] = rt.localScale;
+            rt.localScale = new Vector3(-Mathf.Abs(rt.localScale.x), rt.localScale.y, rt.localScale.z);
+        }
+
+        internal void Pair(Image icon, Sprite second, Color colour)
+        {
+            if (icon == null || second == null) return;
+            RectTransform rt = icon.rectTransform;
+            float off = Mathf.Max(6f, rt.rect.width * 0.32f);
+            if (!moved.ContainsKey(rt)) moved[rt] = rt.anchoredPosition;
+            rt.anchoredPosition = moved[rt] + new Vector2(-off, 0f);
+            GameObject copy = Instantiate(icon.gameObject, icon.transform.parent);
+            copy.name = "HB_InfusedIcon";
+            RectTransform crt = copy.GetComponent<RectTransform>();
+            crt.anchoredPosition = moved[rt] + new Vector2(off, 0f);
+            Image ci = copy.GetComponent<Image>();
+            ci.sprite = second;
+            extras.Add(copy);
+            Add(ci, colour, second);
         }
 
         void LateUpdate() { Apply(); }

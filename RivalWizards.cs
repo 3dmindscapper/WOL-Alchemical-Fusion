@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -449,6 +449,7 @@ namespace WolHybridBosses
         public Dictionary<string, ElementType> InfusedSecond; // v0.9.18: the second element of its dual arcana
         public bool ArenaArchon;         // a champion from a rival arena's Hard portal (not replacing Sura)
         public bool Alchemist;           // v1.1.0: the White Alchemist (final champion)
+        public bool Philosopher;         // v2.3.0: the Philosopher (the true final boss)
         public bool NoChest;             // v1.1.0: no chest of its own (tournament rounds; the tournament pays at the end)
         public LeagueRival League;       // v1.1.0: a named league rival
         public RivalBonus Bonus = new RivalBonus();

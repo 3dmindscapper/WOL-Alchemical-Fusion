@@ -114,6 +114,9 @@ namespace WolHybridBosses
                 + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " ms)");
         }
 
+        // v2.2.0: the Pure Alchemist's arena turns gold-red: everything recoloured again onto a new ramp.
+        internal static void Retint(string key, Color colour) { done.Clear(); Apply(key, colour, true); }
+
         internal static void ApplyFor(string prefix, bool alchemist)
         {
             Apply(alchemist ? "Pure" : ArchonLook.RampForPrefix(prefix), alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix), alchemist);

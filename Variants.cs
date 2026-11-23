@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
@@ -9,7 +9,7 @@ namespace WolHybridBosses
     // Stage variants (v0.6.0): a regular stage that rolls a variant (ChaosStages.StageChance) is Chaos, Radiant or Prism.
     // Radiant and Prism are WoL Arcanos' "Fulgor" and "Prisma" elements: without Arcanos every variant is Chaos.
     // Everything that used to be "Chaos stage" reads its look, names, element and arcana from the variant here.
-    internal enum StageVariant { None, Chaos, Radiant, Prism }
+    internal enum StageVariant { None, Chaos, Radiant, Prism, Infused, Pure } // v2.1.0: Infused (two elements merged, once the elements are unbound)
 
     internal sealed class VariantInfo
     {
@@ -66,6 +66,8 @@ namespace WolHybridBosses
             {
                 case StageVariant.Radiant: return radiant;
                 case StageVariant.Prism: return prism;
+                case StageVariant.Infused: return InfusedStages.InfoFor(InfusedStages.Current); // v2.1.0: this stage's pair
+                case StageVariant.Pure: return PureStages.Info; // v2.2.0
                 default: return chaos;
             }
         }
@@ -82,16 +84,22 @@ namespace WolHybridBosses
         }
 
         // Which variant a variant roll becomes: 50 / 35 / 15 by default (config), Chaos only without Arcanos.
+        // v2.1.0: once the elements are unbound, Infused joins (its own share), with or without Arcanos.
         internal static StageVariant Split(float r)
         {
-            if (!ArcanosBridge.Present) return StageVariant.Chaos;
-            float c = Mathf.Max(0f, Plugin.VariantChaosShare.Value), ra = Mathf.Max(0f, Plugin.VariantRadiantShare.Value), p = Mathf.Max(0f, Plugin.VariantPrismShare.Value);
-            float total = c + ra + p;
+            bool arc = ArcanosBridge.Present, inf = InfusedStages.Unlocked;
+            float c = Mathf.Max(0f, Plugin.VariantChaosShare.Value);
+            float ra = arc ? Mathf.Max(0f, Plugin.VariantRadiantShare.Value) : 0f, p = arc ? Mathf.Max(0f, Plugin.VariantPrismShare.Value) : 0f;
+            float i = inf ? Mathf.Max(0f, Plugin.VariantInfusedShare.Value) : 0f;
+            float pu = Rubedo.Fused ? Mathf.Max(0f, Plugin.VariantPureShare.Value) : 0f; // v2.2.0: once the Work is complete
+            float total = c + ra + p + i + pu;
             if (total <= 0f) return StageVariant.Chaos;
             r *= total;
             if (r < c) return StageVariant.Chaos;
             if (r < c + ra) return StageVariant.Radiant;
-            return StageVariant.Prism;
+            if (r < c + ra + p) return StageVariant.Prism;
+            if (r < c + ra + p + i) return StageVariant.Infused;
+            return StageVariant.Pure;
         }
 
         internal static StageVariant RandomVariant() { return Split(UnityEngine.Random.value); }
@@ -121,6 +129,8 @@ namespace WolHybridBosses
         // element), which become that element when cast (VariantMark on the caster).
         internal static List<ArcanaDef> CastPool(StageVariant v, bool noSummons = true)
         {
+            if (v == StageVariant.Infused) return InfusedStages.CastPool(); // v2.1.0: both elements
+            if (v == StageVariant.Pure) return PureStages.CastPool();        // v2.2.0: every element
             VariantInfo vi = Info(v);
             List<ArcanaDef> pool = ArcanaCatalog.PoolExact(vi.Prefix);
             if (v != StageVariant.Chaos && pool.Count < 4)
@@ -160,6 +170,8 @@ namespace WolHybridBosses
             AttackInfo info = atk.atkInfo;
             if (info == null || info.entity is Player || atk.GetComponentInParent<Player>() != null) return;
             if (v == StageVariant.Chaos) { ChaosifyInfo(info); return; }
+            if (v == StageVariant.Infused) { Infusion.ConvertEnemyInfo(info, InfusedStages.ElementFor(info, info.entity != null ? (Component)info.entity : atk)); return; } // v2.1.0
+            if (v == StageVariant.Pure) { PureStages.Convert(info, PureStages.ElementFor(info, info.entity != null ? (Component)info.entity : atk)); return; } // v2.2.0
             // v0.6.1: Arcanos' element values are huge numbers the game's damage code doesn't expect (a Prism giant
             // became unhittable once its element was set to one), so they're never written onto enemy attacks/bodies.
             // Radiant enemy attacks keep their own damage element and take the Radiant look.
@@ -195,6 +207,8 @@ namespace WolHybridBosses
             if (atk == null || v == StageVariant.None) return;
             // v0.8.0: in an infused Council fight every enemy attack takes the infused element instead.
             if (CouncilCorruption.Infused.HasValue && CouncilCorruption.CurrentBoss != null) { CouncilCorruption.InfuseAttack(atk); return; }
+            if (v == StageVariant.Infused) { InfusedStages.ApplyAttack(atk, stage); return; } // v2.1.0: alternating A / B
+            if (v == StageVariant.Pure) { PureStages.ApplyAttack(atk, stage); return; }       // v2.2.0: cycling every element
             // v0.7.4: an attack that already is Chaos (a Chaos arcana) keeps its own look: recolouring it onto the
             // Chaos ramp only turned it into a murky blob, and accents on it left a sparking, noisy trail.
             if (v == StageVariant.Chaos && atk.atkInfo != null && atk.atkInfo.elementType == ElementType.Chaos) return;
@@ -277,6 +291,8 @@ namespace WolHybridBosses
         internal static void TintBody(Entity e, StageVariant v)
         {
             if (e == null) return;
+            if (v == StageVariant.Infused) { InfusedStages.TintBody(e); return; } // v2.1.0: two-tone body
+            if (v == StageVariant.Pure) { PureStages.TintBody(e); return; }       // v2.2.0: white
             VariantInfo vi = Info(v);
             if (vi.Rainbow) { if (e.GetComponent<PrismCycle>() == null) e.gameObject.AddComponent<PrismCycle>(); return; }
             Enemy en = e as Enemy;

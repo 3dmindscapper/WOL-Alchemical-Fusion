@@ -75,7 +75,62 @@ namespace WolHybridBosses
                 StartCoroutine(Awaken());
                 return;
             }
+            // v2.2.0, Rubedo: the fourth phase (the Mirror, or any true-form fight once the Mirror has happened).
+            if (!pureStarted && formIndex >= 0 && owner.enabled && Rubedo.FourthPhaseAllowed && owner.health.CurrentHealthValue > 0 && owner.health.HealthPercentage <= PureThreshold)
+            {
+                pureStarted = true;
+                StartCoroutine(PureForm());
+                return;
+            }
             if (formIndex >= 0 && owner.enabled && Time.time >= nextForm && owner.health.CurrentHealthValue > 0) NextForm(true);
+        }
+
+        const float PureThreshold = 0.1f, PureHealTo = 0.45f;
+        bool pureStarted;
+
+        // v2.3.5 (test key Alt+O): where the fight is.
+        internal bool Started { get { return started; } }
+        internal bool PureStarted { get { return pureStarted; } }
+        internal bool Cycling { get { return formIndex >= 0; } }
+
+        // The Pure Alchemist: no more forms; white, its every attack Pure (cycling the elements), the arena gold-red.
+        IEnumerator PureForm()
+        {
+            formIndex = -1; // stops the form cycle
+            owner.enabled = false;
+            if (owner.movement != null) owner.movement.EndMovement();
+            owner.health.SetInvulnerabilityDuration(FreezeSeconds + 2f, false);
+            try { CameraController.ShakeCamera(3.5f, true); } catch (Exception) { }
+            Rubedo.FourthPhaseBegan();
+            string line = Rubedo.MirrorThisFight ? "Every arcana white. My own robe on your back. Then let us both be Pure." : "You have seen my children. Now see what they become together.";
+            RivalSpeech.Say(WhiteAlchemist.Name, line, WhiteAlchemist.White, FreezeSeconds + 1f);
+            IntroUI.Show("The Pure Alchemist", "Fourth phase  ·  Rubedo  ·  every element, in true fusion", Rubedo.Crimson, null, FreezeSeconds + 0.5f);
+            // Its original palettes onto the white ramp (the forms' colours go), a bright white aura.
+            foreach (KeyValuePair<SpriteRenderer, Texture> kv in originals)
+            {
+                if (kv.Key == null) continue;
+                Texture2D twin = RecolorEngine.PaletteTwin(kv.Value, "Pure");
+                if (twin != null) kv.Key.material.SetTexture("_Palette", twin);
+            }
+            foreach (Transform t in owner.transform) if (t.name == "HB_WhiteAura") Destroy(t.gameObject);
+            if (aura != null) Destroy(aura.gameObject);
+            aura = WhiteAura.Attach(owner.transform, owner.spriteRenderer != null ? owner.spriteRenderer.material : null, new Color(1.6f, 1.55f, 1.5f, 0.6f));
+            PureStages.MakePure(owner);
+            try
+            {
+                int max = Mathf.RoundToInt(owner.health.healthStat.CurrentValue);
+                owner.health.CurrentHealthValue = Mathf.Max(owner.health.CurrentHealthValue, Mathf.RoundToInt(max * PureHealTo));
+            }
+            catch (Exception) { }
+            BossBar bar = owner.GetComponent<BossBar>();
+            if (bar != null) bar.SetName("The Pure Alchemist");
+            try { ArenaTint.Retint("Rubedo", Rubedo.Crimson); } catch (Exception) { }
+            mk.GapMultiplier = Mathf.Min(mk.GapMultiplier, 0.6f);
+            Plugin.Log.LogInfo("ALCHEMIST fourth phase: the Pure Alchemist" + (Rubedo.MirrorThisFight ? " (the Mirror)" : ""));
+            yield return new WaitForSeconds(FreezeSeconds + 0.5f);
+            if (owner == null) yield break;
+            Rivals.DelayCasts(owner, 0.6f);
+            owner.enabled = true;
         }
 
         IEnumerator Awaken()

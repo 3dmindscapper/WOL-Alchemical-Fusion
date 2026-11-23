@@ -12,22 +12,17 @@ namespace WolHybridBosses
         static readonly HashSet<string> holders = new HashSet<string>();
         static bool paused;
 
-        // Call every frame with whether this menu is open: the first open menu pauses, the last one closing unpauses.
-        // Inside Tomi's / Tomix's spellbook the book keeps its own pause, so closing a menu there doesn't release it.
+        // Call every frame with whether this menu is open. The players are paused while any of our menus is open and no
+        // spellbook is (a book has its own input handling: our pause isn't needed on top of it).
+        // v1.1.10: re-checked on every call. Before, a menu opened from inside Tomix's book paused the player, closing it
+        // in the book skipped the release "for the book", and the book closing never released it: the player was stuck.
         internal static void Hold(string who, bool open)
         {
-            bool changed = open ? holders.Add(who) : holders.Remove(who);
-            if (!changed) return;
-            if (holders.Count > 0 && !paused)
-            {
-                paused = true;
-                try { GameController.PauseAllPlayers(true); } catch (Exception) { }
-            }
-            else if (holders.Count == 0 && paused)
-            {
-                paused = false;
-                if (!TomiInfusion.MenuOpen) try { GameController.PauseAllPlayers(false); } catch (Exception) { }
-            }
+            if (open) holders.Add(who); else holders.Remove(who);
+            bool want = holders.Count > 0 && !TomiInfusion.MenuOpen;
+            if (want == paused) return;
+            paused = want;
+            try { GameController.PauseAllPlayers(want); } catch (Exception) { }
         }
 
         class Axis { public int dir; public float next; }

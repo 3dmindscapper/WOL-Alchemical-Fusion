@@ -181,13 +181,23 @@ namespace WolHybridBosses
             float wait = 0f;
             while (IntroUI.Busy && wait < 10f) { wait += 0.25f; yield return new WaitForSeconds(0.25f); }
             yield return new WaitForSeconds(1f);
-            Color colour = alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix);
+            bool philosopher = FinalRun.Philosopher; // v2.3.0
+            Color colour = philosopher ? Philosopher.Colour : alchemist ? WhiteAlchemist.White : ElementalGiants.ElementColor(prefix);
             string[] last;
-            if (alchemist) last = AlchemistLast;
+            if (philosopher) last = Philosopher.Last;
+            else if (alchemist)
+            {
+                last = AlchemistLast;
+                // v2.1.0: its true form beaten for the first time: it frees the elements.
+                if (InfusedStages.JustUnlocked) { last = new List<string>(AlchemistLast) { "...and now the elements are free to roam, and merge, as they wish." }.ToArray(); }
+                // v2.2.0: its fourth phase beaten for the first time: the Work is complete.
+                if (Rubedo.JustFused) last = new[] { "White... and now red. So this is how the Work ends.", "Every element, one at last. You did not defeat me. You completed me.", "...and so the elements have achieved true fusion." };
+            }
             else if (!Last.TryGetValue(prefix ?? "", out last)) last = new[] { "The element returns to its source." };
             yield return ChampionSpeech.Converse(title, new List<string>(last), colour); // v1.1.1: skippable, everyone paused
             string ending;
-            if (alchemist) ending = "The Primordial Return";
+            if (philosopher) ending = "Lapis Philosophorum";
+            else if (alchemist) ending = Rubedo.JustFused ? "True Fusion" : InfusedStages.JustUnlocked ? "The Unbound Elements" : "The Primordial Return";
             else if (!Endings.TryGetValue(prefix ?? "", out ending)) ending = "The Element Returns";
             IntroUI.Show("Ending: " + ending, alchemist ? "The essence of every element lives on in you" : "Sura's throne stays empty  ·  " + title + " has returned to its element", colour, null, 6f);
             Plugin.Log.LogInfo("FINAL epilogue: " + ending);

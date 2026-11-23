@@ -34,7 +34,7 @@ namespace WolHybridBosses
         internal static bool TryGetSecond(string skillID, out ElementType el)
         {
             el = ElementType.Neutral;
-            if (string.IsNullOrEmpty(skillID)) return false;
+            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID)) return false;
             if (second.TryGetValue(skillID, out el)) return true;
             if (infused.ContainsKey(skillID)) return false;
             string shuffled;
@@ -67,7 +67,7 @@ namespace WolHybridBosses
         // "Fire+Ice". They win over your Tomi choice for that run.
         static readonly Dictionary<string, string> runPick = new Dictionary<string, string>();
 
-        internal static void ClearRunDuals() { runDual.Clear(); runPick.Clear(); }
+        internal static void ClearRunDuals() { runDual.Clear(); runPick.Clear(); plain.Clear(); Albedo.ClearRun(); }
 
         internal static void RollShuffled(Player p, bool preferInfused = false)
         {
@@ -113,7 +113,7 @@ namespace WolHybridBosses
         internal static bool TryGet(string skillID, out ElementType el)
         {
             el = ElementType.Neutral;
-            if (string.IsNullOrEmpty(skillID)) return false;
+            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID)) return false;
             if (infused.TryGetValue(skillID, out el)) return true;
             string shuffled;
             if (runPick.TryGetValue(skillID, out shuffled)) { ElementType? f = PickFirst(shuffled); if (f.HasValue) { el = f.Value; return true; } return false; }
@@ -131,12 +131,100 @@ namespace WolHybridBosses
             return !string.IsNullOrEmpty(skillID) && pending.TryGetValue(skillID, out el);
         }
 
+        // v1.1.9: arcana un-infused at Tomix this run: back to their own element whatever else would apply (this run's
+        // infusion, a drop, your Hub version, a rolled dual or Nocturne's pick), until infused again or the run ends.
+        static readonly HashSet<string> plain = new HashSet<string>();
+
+        // v2.0.0: the arcana is Pure right now: chosen Pure at Tomix (or rolled Pure by Nocturne), and not infused or
+        // un-infused this run (a run infusion replaces it, U makes it plain).
+        internal static bool IsPure(string skillID)
+        {
+            if (string.IsNullOrEmpty(skillID) || plain.Contains(skillID) || infused.ContainsKey(skillID)) return false;
+            string shuffled;
+            if (runPick.TryGetValue(skillID, out shuffled)) return shuffled == InfusionUnlocks.PureRaw;
+            return InfusionUnlocks.SelectedRaw(skillID) == InfusionUnlocks.PureRaw;
+        }
+
+        // v2.1.0: an infused drop / stock element: the Infused stage's pair when on one, else any other element.
+        internal static ElementType StageOrRandom(string skillID)
+        {
+            ElementType? s = InfusedStages.DropElement(skillID);
+            return s.HasValue ? s.Value : RandomOther(skillID);
+        }
+
+        // v2.3.0 (the Philosopher's Stone): a run-only version (e.g. Pure) whatever is unlocked, and its release.
+        internal static void SetRunPick(string skillID, string raw)
+        {
+            if (string.IsNullOrEmpty(skillID)) return;
+            plain.Remove(skillID); infused.Remove(skillID); second.Remove(skillID); runDual.Remove(skillID);
+            runPick[skillID] = raw;
+        }
+
+        internal static void ClearRunPick(string skillID, string raw)
+        {
+            string cur;
+            if (!string.IsNullOrEmpty(skillID) && runPick.TryGetValue(skillID, out cur) && cur == raw) runPick.Remove(skillID);
+        }
+
+        // v1.1.13 (test key): a dual for this run without unlocking anything.
+        internal static void TestDual(string skillID, ElementType a, ElementType b)
+        {
+            if (string.IsNullOrEmpty(skillID)) return;
+            plain.Remove(skillID); pending.Remove(skillID);
+            infused[skillID] = a; second[skillID] = b;
+            Plugin.Log.LogInfo("INFUSION test dual " + skillID + ": " + Name(a) + " / " + Name(b));
+        }
+
+        internal static bool Unfuse(string skillID)
+        {
+            ElementType el;
+            bool pure = IsPure(skillID);
+            if (string.IsNullOrEmpty(skillID) || (!TryGet(skillID, out el) && !pure)) return false;
+            infused.Remove(skillID); second.Remove(skillID); runPick.Remove(skillID); runDual.Remove(skillID); pending.Remove(skillID);
+            plain.Add(skillID);
+            Plugin.Log.LogInfo("INFUSION " + skillID + " un-infused for this run (was " + (pure ? "Pure" : Name(el)) + ")");
+            return true;
+        }
+
         internal static void Set(string skillID, ElementType el)
         {
+            plain.Remove(skillID);
             infused[skillID] = el;
             pending.Remove(skillID);
             InfusionUnlocks.Unlock(skillID, el); // every infused version you get stays unlocked (choose it at Tomi in the Hub)
             Plugin.Log.LogInfo("INFUSION " + skillID + " -> " + el);
+        }
+
+        // v1.1.9: the card text for an infused version.
+        internal static string Effect(ElementType el)
+        {
+            switch (Name(el))
+            {
+                case "Fire": return "burns";
+                case "Water": case "Ice": return "freezes";
+                case "Earth": return "poisons";
+                case "Wind": return "slows";
+                case "Thunder": return "shocks";
+                case "Chaos": return "inflicts Chaos";
+                case "Radiant": return "Radiant damage";
+                case "Prism": return "cycles the five elements cast by cast";
+            }
+            return null;
+        }
+
+        internal static string Describe(string skillID, ElementType el)
+        {
+            string hex = ColorUtility.ToHtmlStringRGB(ColorOf(el));
+            ElementType el2;
+            string bonus = WhiteMantle.Active ? "+" + Mathf.RoundToInt((DamageBonus * WhiteMantle.DamageBonus - 1f) * 100f) + "% damage (White Mantle)" : "+" + Mathf.RoundToInt((DamageBonus - 1f) * 100f) + "% damage";
+            if (TryGetSecond(skillID, out el2))
+            {
+                string hex2 = ColorUtility.ToHtmlStringRGB(ColorOf(el2));
+                return "<color=#" + hex + ">" + Name(el) + "</color> / <color=#" + hex2 + ">" + Name(el2) + "</color> dual: alternates each cast (" + Effect(el) + ", " + Effect(el2) + ")  ·  " + bonus
+                    + "\n<color=#" + hex2 + ">Signature:</color> both elements at once (" + Mathf.RoundToInt(DualSignature.FirstShare * 100f) + "% " + Name(el) + ", " + Mathf.RoundToInt((1f - DualSignature.FirstShare) * 100f) + "% " + Name(el2) + ")";
+            }
+            string what = Effect(el);
+            return "<color=#" + hex + ">" + Name(el) + "-infused:</color> " + (what != null ? what + "  ·  " : "") + bonus;
         }
 
         internal static void SetPending(string skillID, ElementType el)
@@ -156,8 +244,9 @@ namespace WolHybridBosses
 
         internal static void Clear()
         {
-            if (infused.Count == 0 && pending.Count == 0 && second.Count == 0) return;
-            infused.Clear(); pending.Clear(); done.Clear(); second.Clear(); dualPick.Clear(); dualCount.Clear();
+            if (infused.Count == 0 && pending.Count == 0 && second.Count == 0 && plain.Count == 0) return;
+            infused.Clear(); pending.Clear(); done.Clear(); second.Clear(); dualPick.Clear(); dualCount.Clear(); plain.Clear();
+            Albedo.ClearRun();
             Plugin.Log.LogInfo("INFUSION cleared (new run)");
         }
 
@@ -251,6 +340,7 @@ namespace WolHybridBosses
         {
             bool forced = ForcedElement.HasValue;
             if ((!Any && !forced) || !IsPlayersAttack(atk)) return false;
+            if (!forced && IsPure(atk.atkInfo.skillID)) { Albedo.OnCast(atk); return true; } // v2.0.0: its element is chosen per hit
             ElementType el;
             // v0.8.0: an infusion trial forces every arcana into its element (no damage bonus); otherwise the
             // arcana's own infusion.
@@ -259,7 +349,18 @@ namespace WolHybridBosses
             AttackInfo info = atk.atkInfo;
             // v0.9.16: a dual-infused arcana alternates its two elements cast by cast (decided once per attack info).
             ElementType el2;
-            if (!forced && TryGetSecond(info.skillID, out el2))
+            string dualKey = null;
+            if (!info.isUltimate) DualSignature.Unmark(info); // a reused info from an earlier signature
+            // v1.1.13: a dual arcana's SIGNATURE uses both elements at once: the first element's hit and status, both
+            // elements' colours, and a follow-up in the second element (DualSignature splits the damage between them).
+            // Its regular casts still alternate.
+            if (!forced && info.isUltimate && TryGetSecond(info.skillID, out el2) && Name(el) != "Prism" && Name(el2) != "Prism")
+            {
+                DualSignature.Mark(info, el, el2);
+                string ka = RampKey(el), kb = RampKey(el2);
+                if (ka != null && kb != null && ka != kb) dualKey = ka + "+" + kb;
+            }
+            else if (!forced && TryGetSecond(info.skillID, out el2))
             {
                 ElementType pick;
                 if (!dualPick.TryGetValue(info, out pick))
@@ -290,7 +391,7 @@ namespace WolHybridBosses
                     info.elementType = pe.Type;
                     pe.ApplyStatus(info);
                     CouncilCorruption.PreviewRecolor(atk, ElementRamps.ForElement(pe.Type));
-                    Recent(ElementRamps.ForElement(pe.Type));
+                    Recent(ElementRamps.ForElement(pe.Type), atk);
                     return true;
                 }
                 if (name == "Radiant")
@@ -299,9 +400,9 @@ namespace WolHybridBosses
                 }
                 else SetStatus(info, el, chance, level);
             }
-            string key = RampKey(el);
+            string key = dualKey ?? RampKey(el);
             if (key != null) { CouncilCorruption.PreviewRecolor(atk, key); PaletteFx(atk, key); }
-            Recent(key);
+            Recent(key, atk);
             return true;
         }
 
@@ -311,7 +412,7 @@ namespace WolHybridBosses
         static readonly Dictionary<Material, Texture> palOriginal = new Dictionary<Material, Texture>();
         static readonly HashSet<string> palLogged = new HashSet<string>();
 
-        static void PaletteFx(Attack atk, string key)
+        internal static void PaletteFx(Attack atk, string key)
         {
             try
             {
@@ -338,7 +439,7 @@ namespace WolHybridBosses
         // Assault's lightning line, a pooled trail emitter) take its colour from this, in the same frame.
         internal static string RecentKey;
         internal static int RecentFrame = -1;
-        static void Recent(string key) { RecentKey = key; RecentFrame = Time.frameCount; }
+        internal static void Recent(string key, Attack atk) { RecentKey = key; RecentFrame = Time.frameCount; InfusedFx.Note(atk, key); InfusionAccents.Cast(atk, key); } // v1.1.4: and where, for its pooled effects; v1.1.5: element accents
 
         internal static void SetStatus(AttackInfo info, ElementType el, float chance, int level)
         {
@@ -397,6 +498,7 @@ namespace WolHybridBosses
         {
             if (__result == null || !Infusion.Any) return;
             ElementType el, el2;
+            if (Infusion.IsPure(__0)) { Sprite pure = RecolorEngine.Twin(__result, PhilosophersRobe.Worn ? "Rubedo" : "Pure"); if (pure != null) __result = pure; return; } // v2.0.0 (v2.2.0: Rubedo in the Philosopher's Robe)
             if (!Infusion.TryGetShown(__0, out el)) return;
             string key = Infusion.RampKey(el);
             // v0.9.18: a dual version's icon shows both elements (split gradient).
@@ -499,58 +601,52 @@ namespace WolHybridBosses
     }
 
     // v1.1.2: lightning lines and other sectioned trails (Shock Assault's bolt between its strikes is one, from the pool,
-    // not part of the attack) emitted in the same frame as an infused cast: the cast's element colour, when the
-    // caller didn't pick a colour itself.
+    // not part of the attack) emitted with an infused cast: the cast's element. v1.1.4: shared with the pooled
+    // effects (InfusedFx): the same frame as the cast, or near it.
     [HarmonyPatch(typeof(SectionedTrailEmitter), "Emit")]
     static class InfusionTrailColourPatch
     {
         static bool logged;
-        // The pooled emitter's own look before we touched it: its texture and colour over lifetime, put back on the next
-        // emit that isn't an infused cast (enemies share the pool).
-        class Orig { public Texture tex; public bool col; public ParticleSystem.MinMaxGradient grad; }
-        static readonly Dictionary<ParticleSystem, Orig> orig = new Dictionary<ParticleSystem, Orig>();
 
-        static void Prefix(SectionedTrailEmitter __instance, ref Color32? __8)
+        static void Prefix(SectionedTrailEmitter __instance, Vector2 __0, ref Color32? __8)
         {
             try
             {
-                bool infused = !__8.HasValue && Infusion.RecentFrame == Time.frameCount && ElementRamps.Has(Infusion.RecentKey);
-                string key = Infusion.RecentKey;
-                bool retextured = false;
-                foreach (ParticleSystem ps in __instance.GetComponentsInChildren<ParticleSystem>(true))
-                {
-                    ParticleSystemRenderer r = ps != null ? ps.GetComponent<ParticleSystemRenderer>() : null;
-                    if (r == null || r.sharedMaterial == null) continue;
-                    Orig o;
-                    if (!infused)
-                    {
-                        if (orig.TryGetValue(ps, out o))
-                        {
-                            r.material.mainTexture = o.tex;
-                            if (o.col) { ParticleSystem.ColorOverLifetimeModule m = ps.colorOverLifetime; m.color = o.grad; }
-                            orig.Remove(ps);
-                        }
-                        continue;
-                    }
-                    if (!orig.TryGetValue(ps, out o))
-                    {
-                        o = new Orig { tex = r.sharedMaterial.mainTexture, col = ps.colorOverLifetime.enabled };
-                        if (o.col) o.grad = ps.colorOverLifetime.color;
-                        orig[ps] = o;
-                    }
-                    Texture2D twin = RecolorEngine.AtlasTwin(o.tex as Texture2D, key);
-                    if (twin != null) { r.material.mainTexture = twin; retextured = true; }
-                    if (o.col) { ParticleSystem.ColorOverLifetimeModule m = ps.colorOverLifetime; m.color = RecolorEngine.Map(o.grad, key); }
-                }
-                if (!infused) return;
+                string key = null;
+                if (!__8.HasValue)
+                    key = Infusion.RecentFrame == Time.frameCount && ElementRamps.Has(Infusion.RecentKey) ? Infusion.RecentKey : InfusedFx.KeyNear(__0);
+                bool retextured = InfusedFx.Retexture(__instance, key);
+                if (key == null) return;
                 // The emitter's own start colour on the ramp over a recoloured texture; the element's colour when it couldn't be twinned.
-                Color start = Color.white;
                 ParticleSystem first = __instance.GetComponentInChildren<ParticleSystem>(true);
-                try { if (first != null) start = first.main.startColor.color; } catch (Exception) { }
+                Color start = first != null ? InfusedFx.ColourOf(first.main.startColor) : Color.white;
                 __8 = retextured ? (Color32)ElementRamps.Map(key, start) : (Color32)Color.Lerp(ElementRamps.Mid(key), Color.white, 0.2f);
                 if (!logged) { logged = true; Plugin.Log.LogInfo("INFUSION trail coloured " + key + (retextured ? " (texture recoloured)" : " (tint only)")); }
             }
             catch (Exception ex) { Plugin.Log.LogWarning("INFUSION trail colour: " + ex.Message); }
+        }
+    }
+
+    // v1.1.4: a spellbook whose page handler throws (a filtered list, an arcana removed by an infusion) never reached
+    // its own Cancel check, so the player was stuck in the book (the pause menu still worked). The error is logged
+    // once with its trace, and Cancel / Esc still closes the book.
+    [HarmonyPatch(typeof(SpellBookUI), "Update")]
+    static class SpellBookStuckGuard
+    {
+        static int logged;
+        static Exception Finalizer(SpellBookUI __instance, Exception __exception)
+        {
+            if (__exception == null) return null;
+            if (logged++ < 3) Plugin.Log.LogWarning("INFUSION book error (closing with Cancel still works): " + __exception);
+            try
+            {
+                bool cancel = Input.GetKeyDown(KeyCode.Escape);
+                ChaosInputDevice dev = Traverse.Create(__instance).Field("inputDev").GetValue() as ChaosInputDevice;
+                if (!cancel && dev != null) cancel = dev.GetButtonDown("Cancel") || dev.GetButtonUp("Cancel");
+                if (cancel) Traverse.Create(__instance).Method("Deactivate").GetValue();
+            }
+            catch (Exception) { }
+            return null;
         }
     }
 
@@ -562,6 +658,28 @@ namespace WolHybridBosses
 
     [HarmonyPatch(typeof(SpellBookUI), "SetEquipSlots")]
     static class TomiEquipTintPatch { static void Postfix(SpellBookUI __instance) { TomiCardTint.Tint(__instance); } }
+
+    // v1.1.9: what an infused version does, on the arcana's own description (the spellbooks' card view, the equip menu,
+    // the info window): "Fire-infused: burns · +10% damage", "Earth / Fire dual: alternates each cast". The game's
+    // descriptions already use colour tags (its "Enhanced:" line).
+    [HarmonyPatch(typeof(TextManager), "GetSkillDescription")]
+    static class InfusionDescriptionPatch
+    {
+        static void Postfix(string __0, ref string __result)
+        {
+            try
+            {
+                ElementType el;
+                if (string.IsNullOrEmpty(__0) || !Infusion.Any) return;
+                string line;
+                if (Infusion.IsPure(__0)) line = Albedo.Describe(__0); // v2.0.0
+                else if (Infusion.TryGetShown(__0, out el)) line = Infusion.Describe(__0, el);
+                else return;
+                if (!string.IsNullOrEmpty(line)) __result = (__result ?? "") + "\n" + line;
+            }
+            catch (Exception) { }
+        }
+    }
 
     [HarmonyPatch(typeof(SkillStoreItem), "SetCardSprite")]
     static class InfusionStockFramePatch
@@ -604,9 +722,11 @@ namespace WolHybridBosses
         internal static string candidate;
         static void Prefix(string __2)
         {
-            infusedDrop = Plugin.InfusionEnabled.Value && (ForceNext || UnityEngine.Random.value < Plugin.InfusedDropChance.Value);
+            // v2.1.0: Infused stages: infused drops are more common and take one of the stage's two elements.
+            float chance = Plugin.InfusedDropChance.Value * (InfusedStages.OnStage ? InfusedStages.DropBoost : PureStages.OnStage ? PureStages.DropBoost : 1f);
+            infusedDrop = Plugin.InfusionEnabled.Value && (ForceNext || UnityEngine.Random.value < chance);
             candidate = null;
-            if (infusedDrop && !string.IsNullOrEmpty(__2)) { candidate = __2; Infusion.SetPending(__2, Infusion.RandomOther(__2)); }
+            if (infusedDrop && !string.IsNullOrEmpty(__2)) { candidate = __2; Infusion.SetPending(__2, Infusion.StageOrRandom(__2)); }
         }
         static void Finalizer() { infusedDrop = false; candidate = null; }
     }
@@ -619,7 +739,7 @@ namespace WolHybridBosses
             if (!InfusionDropPatch.infusedDrop || string.IsNullOrEmpty(__result) || __result == InfusionDropPatch.candidate) return;
             if (InfusionDropPatch.candidate != null) Infusion.RemovePending(InfusionDropPatch.candidate);
             InfusionDropPatch.candidate = __result;
-            Infusion.SetPending(__result, Infusion.RandomOther(__result));
+            Infusion.SetPending(__result, Infusion.StageOrRandom(__result));
         }
     }
 
@@ -640,14 +760,27 @@ namespace WolHybridBosses
                     Infusion.SetPending(__instance.skillID, v);
                     try { __instance.costStat.AddMod(new NumVarStatMod("HB_Infused", 1.1f, 10, VarStatModType.Multiplicative, false)); } catch (Exception) { }
                     Traverse.Create(__instance).Method("SetCardSprite").GetValue();
+                    Redescribe(__instance);
                     return;
                 }
-                if (UnityEngine.Random.value >= Plugin.InfusedStockChance.Value) return;
-                Infusion.SetPending(__instance.skillID, Infusion.RandomOther(__instance.skillID));
+                if (UnityEngine.Random.value >= Plugin.InfusedStockChance.Value * (InfusedStages.OnStage ? InfusedStages.DropBoost : 1f)) return;
+                Infusion.SetPending(__instance.skillID, Infusion.StageOrRandom(__instance.skillID));
                 try { __instance.costStat.AddMod(new NumVarStatMod("HB_Infused", 1.25f, 10, VarStatModType.Multiplicative, false)); } catch (Exception) { }
                 Traverse.Create(__instance).Method("SetCardSprite").GetValue();
+                Redescribe(__instance);
             }
             catch (Exception ex) { Plugin.Log.LogWarning("INFUSION stock failed: " + ex.Message); }
+        }
+
+        // v1.1.9: the shelf card's text was written before it became infused: write it again (now with the infusion line).
+        static void Redescribe(SkillStoreItem item)
+        {
+            try
+            {
+                UnityEngine.UI.Text t = Traverse.Create(item).Field("descText").GetValue() as UnityEngine.UI.Text;
+                if (t != null) t.text = TextManager.GetSkillDescription(item.skillID, false, true);
+            }
+            catch (Exception) { }
         }
     }
 
@@ -700,12 +833,37 @@ namespace WolHybridBosses
                 sumY += s.transform.position.y;
                 n++;
             }
-            Vector2 at = new Vector2(minX - 2.5f, (n > 0 ? sumY / n : c.y) + 2.2f);
+            // v1.1.12: "left of the row, a bit above" put him outside the room, up on the wall, in a shop built against
+            // the top wall. Spots around the row are tried in turn: the first one reachable from the cards without
+            // crossing a wall, with open floor around it.
+            float rowY = n > 0 ? sumY / n : c.y, maxX = c.x;
+            foreach (SkillStoreItem s in UnityEngine.Object.FindObjectsOfType<SkillStoreItem>())
+                if (s != null && Vector2.Distance(s.transform.position, c) <= 12f) maxX = Mathf.Max(maxX, s.transform.position.x);
+            Vector2 from = new Vector2(minX, rowY);
+            Vector2[] tries =
+            {
+                new Vector2(minX - 2.5f, rowY), new Vector2(maxX + 2.5f, rowY), new Vector2(minX - 2.5f, rowY - 2f), new Vector2(maxX + 2.5f, rowY - 2f),
+                new Vector2((minX + maxX) / 2f, rowY - 3f), new Vector2(minX - 2.5f, rowY + 1.5f), new Vector2(minX - 4f, rowY), new Vector2(maxX + 4f, rowY),
+            };
+            Vector2 at = tries[0];
+            bool found = false;
+            foreach (Vector2 t in tries)
+            {
+                if (RivalEvent.Blocked(null, from, t) || RivalEvent.Clearance(t) < 1f) continue;
+                at = t; found = true; break;
+            }
+            if (!found) at = RivalEvent.Roomy(from + new Vector2(0f, -2f), from + new Vector2(0f, -3f));
             foreach (SpellBookNpc t in UnityEngine.Object.FindObjectsOfType<SpellBookNpc>())
                 if (t != null && Vector2.Distance(t.transform.position, at) < 15f) yield break; // he's already here
             TomiInfusion.SpawnAt(at);
             ArcanosBridge.Fx("Teletransporte", at);
-            Plugin.Log.LogInfo("INFUSION Tomi came to the arcana merchant at " + at);
+            Plugin.Log.LogInfo("INFUSION Tomix came to the arcana merchant at " + at + (found ? "" : " (no clear spot by the row: most open floor nearby)"));
+            // v1.1.7: the first few runs, a card saying he's here and what he does.
+            if (Progress.GetInt("guide.tomix.merchant") < 3)
+            {
+                Progress.AddInt("guide.tomix.merchant", 1);
+                IntroUI.Show(Tomix.Name + " is at the arcana merchant", "Infuse an arcana: keep one, sacrifice another, and the kept one takes its element", Tomix.Gold, null, 4.5f);
+            }
         }
     }
 
@@ -910,7 +1068,6 @@ namespace WolHybridBosses
                     GameObject go = new GameObject("HybridBosses_TomiInfusion");
                     DontDestroyOnLoad(go);
                     instance = go.AddComponent<TomiInfusion>();
-                    go.AddComponent<TomixJournal>(); // v1.1.1
                     go.AddComponent<TomixBookText>(); // v1.1.2
                 }
                 return instance;
@@ -991,7 +1148,8 @@ namespace WolHybridBosses
 
         void Update()
         {
-            if (!Active || !infusing || ModifiersMenu.IsOpen || TomixJournal.IsOpen) return;
+            if (!Active || !infusing || ModifiersMenu.IsOpen) return;
+            if (InRun && (Input.GetKeyDown(KeyCode.U) || PadAction(Plugin.UnfuseButton.Value))) { UnfusePress(Cursor()); return; } // v1.1.9
             if (!Input.GetKeyDown(KeyCode.I) && !PadPressed()) return;
             Player.SkillState cur = Cursor();
             if (InRun) RunPress(cur); else HubPress(cur);
@@ -1017,25 +1175,59 @@ namespace WolHybridBosses
 
         static string Key { get { return "[I] / arcana button"; } }
 
+        bool PadAction(string action)
+        {
+            if (string.IsNullOrEmpty(action)) return false;
+            try
+            {
+                ChaosInputDevice dev = Traverse.Create(ui).Field("inputDev").GetValue() as ChaosInputDevice;
+                if (dev == null) { Player p = PlayerOf(); dev = p != null ? p.inputDevice : null; }
+                return dev != null && dev.GetButtonDown(action.Trim());
+            }
+            catch (Exception) { return false; }
+        }
+
+        // v1.1.9: [U] / the un-infuse button in a run: the arcana under the cursor goes back to its own element for the rest
+        // of the run (free; the gold and the sacrificed arcana aren't returned). Its unlocked versions stay unlocked.
+        void UnfusePress(Player.SkillState cur)
+        {
+            ElementType el = ElementType.Neutral;
+            if (cur == null) { Say("Point at an infused arcana to un-infuse it."); return; }
+            bool pure = Infusion.IsPure(cur.skillID);
+            if (!pure && !Infusion.TryGet(cur.skillID, out el)) { Say(IntroUI.SkillName(cur.skillID) + " isn't infused."); return; }
+            ElementType el2;
+            string was = pure ? "Pure" : Infusion.TryGetSecond(cur.skillID, out el2) ? Infusion.Name(el) + " / " + Infusion.Name(el2) : Infusion.Name(el);
+            if (keep == cur || sacrifice == cur) keep = sacrifice = null;
+            Infusion.Unfuse(cur.skillID);
+            Player p = PlayerOf();
+            try { if (p != null) p.AnnounceSkillChanged(cur); } catch (Exception) { }
+            Refresh(p);
+            Say(IntroUI.SkillName(cur.skillID) + " is back to " + Infusion.Name(cur.element) + " (was " + was + ") for the rest of this run. Its versions stay unlocked.");
+        }
+
         void RunPress(Player.SkillState cur)
         {
             Player p = PlayerOf();
-            if (cur == null) { Say("Point the cursor at one of your arcana first."); return; }
-            if (cur.isSignature) { Say("Signatures can't be infused."); return; }
+            if (cur == null) { Say("Point the cursor at one of your arcana first: your loadout page, or its element's page."); return; }
+            // v2.2.0: signature arcana can be infused too (Rubedo's Mirror asks for every equipped arcana Pure, signature included).
             if (keep == null)
             {
                 if (ShelfOnly(p, cur) != null) { Say(IntroUI.SkillName(cur.skillID) + " is on the merchant's shelf: it can only be sacrificed. Pick one of your own to keep first."); return; }
-                keep = cur; sacrifice = null; Say("Keeping " + IntroUI.SkillName(cur.skillID) + ". Now point at the arcana to sacrifice and press [I]."); return;
+                keep = cur; sacrifice = null;
+                if (Infusion.IsPure(cur.skillID)) Say(IntroUI.SkillName(cur.skillID) + " is Pure: it can't be infused, but it can absorb an arcana to attune to its element. Point at the arcana to sacrifice and press [I].");
+                else Say("Keeping " + IntroUI.SkillName(cur.skillID) + ". Now point at the arcana to sacrifice and press [I].");
+                return;
             }
-            if (cur == keep) { keep = sacrifice = null; Say("Cleared."); return; }
+            if (cur == keep) { keep = sacrifice = null; Say("Cancelled. Pick the arcana to keep again."); return; }
             if (sacrifice != cur)
             {
                 ElementType giveEl = GiveOf(p, cur), keepSecond;
                 bool hasSecond = Infusion.TryGetSecond(keep.skillID, out keepSecond);
-                if (Infusion.Name(giveEl) == Infusion.Name(Infusion.CurrentElement(keep)) || (hasSecond && Infusion.Name(giveEl) == Infusion.Name(keepSecond))) { Say("That one has the same element."); return; }
-                if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { Say("You can't sacrifice your equipped basic or dash."); return; }
+                bool pureKeep = Infusion.IsPure(keep.skillID); // v2.0.0: a Pure arcana absorbs any element
+                if (!pureKeep && Infusion.Name(giveEl) == Infusion.Name(Infusion.CurrentElement(keep)) || (hasSecond && Infusion.Name(giveEl) == Infusion.Name(keepSecond))) { Say(IntroUI.SkillName(cur.skillID) + " is " + Infusion.Name(giveEl) + ", which " + IntroUI.SkillName(keep.skillID) + " already has. Sacrifice an arcana of another element."); return; }
+                if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { Say("Your equipped " + (cur.isBasic ? "basic" : "dash") + " can't be sacrificed (you'd be left without one). Use another arcana, or a card on the merchant's shelf."); return; }
                 sacrifice = cur;
-                Say("Press [I] again to infuse for " + TotalCost(p, cur) + " gold.");
+                Say("Press [I] again to " + (pureKeep ? "attune" : "infuse") + " for " + TotalCost(p, cur) + " gold.");
                 return;
             }
             Infuse(p);
@@ -1064,7 +1256,7 @@ namespace WolHybridBosses
             SkillStoreItem fromShelf = ShelfOnly(p, sacrifice);
             int total = TotalCost(p, sacrifice);
             int gold = Player.goldWallet != null ? Player.goldWallet.balance : 0;
-            if (gold < total || !Player.goldWallet.Withdraw(total)) { Say("Not enough gold (" + total + ")."); return; }
+            if (gold < total || !Player.goldWallet.Withdraw(total)) { Say("Not enough gold: this infusion costs " + total + ", you have " + gold + "."); return; }
             ElementType give = GiveOf(p, sacrifice);
             string keepId = keep.skillID, sacId = sacrifice.skillID;
             bool dual = Dual(keep);
@@ -1072,6 +1264,19 @@ namespace WolHybridBosses
             else
             {
                 try { p.RemoveSkill(sacId); } catch (Exception ex) { Plugin.Log.LogWarning("INFUSION could not remove " + sacId + ": " + ex.Message); }
+            }
+            if (Infusion.IsPure(keepId))
+            {
+                // v2.0.0: Albedo. A Pure arcana isn't infused: it absorbs the sacrificed element as an attunement.
+                int stacks = Albedo.Attune(keepId, give);
+                keep = sacrifice = null;
+                Refresh(p);
+                Say(IntroUI.SkillName(keepId) + " absorbed " + Infusion.Name(give) + ": +" + Mathf.RoundToInt(Albedo.AttunementBonus * 100f * stacks) + "% whenever it strikes with " + Infusion.Name(give) + ", and it leans on " + Infusion.Name(give) + " against enemies with no weakness (this run).  (" + IntroUI.SkillName(sacId) + (fromShelf != null ? " was taken from the shelf)" : " was consumed)"));
+                Bounties.Report(BountyKind.Infuse, null);
+                RunSummary.Infused(keepId, "attuned to " + Infusion.Name(give));
+                Tomix.SayMixed();
+                Plugin.Log.LogInfo("INFUSION " + keepId + " (Pure) absorbed " + Infusion.Name(give) + " from " + sacId + " for " + total + " gold");
+                return;
             }
             ElementType first = Infusion.CurrentElement(keep);
             if (dual) Infusion.SetSecond(keepId, give); else Infusion.Set(keepId, give);
@@ -1081,6 +1286,7 @@ namespace WolHybridBosses
             if (dual) Say(IntroUI.SkillName(keepId) + " now alternates " + Infusion.Name(first) + " and " + Infusion.Name(give) + "!  (" + IntroUI.SkillName(sacId) + (fromShelf != null ? " was taken from the shelf)" : " was consumed)"));
             else Say(Infusion.Name(give) + "-infused " + IntroUI.SkillName(keepId) + "!  (" + IntroUI.SkillName(sacId) + (fromShelf != null ? " was taken from the shelf)" : " was consumed)"));
             Bounties.Report(BountyKind.Infuse, null); // v0.9.16
+            RunSummary.Infused(keepId, dual ? Infusion.Name(first) + " / " + Infusion.Name(give) : Infusion.Name(give)); // v1.1.9
             Tomix.SayMixed(); // v1.1.1
             Plugin.Log.LogInfo("INFUSION " + keepId + " took " + Infusion.Name(give) + " from " + sacId + (fromShelf != null ? " (from the shelf)" : "") + " for " + total + " gold");
         }
@@ -1124,16 +1330,52 @@ namespace WolHybridBosses
 
         void OnGUI()
         {
-            if (!Active || !infusing || TomixJournal.IsOpen) return;
+            if (!Active || !infusing) return;
             Player.SkillState cur = Cursor();
             string line;
             if (InRun)
             {
                 Player p = PlayerOf();
-                if (keep == null) line = "<b>[I] Infuse</b>  point at the arcana to keep  ·  cost " + Cost + " gold" + (Infusion.DualAllowed ? "  ·  an infused arcana takes a second element" : "");
-                else if (sacrifice == null) line = "<b>Keeping " + IntroUI.SkillName(keep.skillID) + "</b>" + (Dual(keep) ? " (dual infusion)" : "") + "  ·  [I] on the arcana to sacrifice  ·  [I] on it again to clear";
-                else if (Dual(keep)) line = "<b>" + IntroUI.SkillName(keep.skillID) + "</b> alternates <b>" + Infusion.Name(Infusion.CurrentElement(keep)) + "</b> and <b>" + Infusion.Name(GiveOf(p, sacrifice)) + "</b>  ·  [I] dual infuse (" + TotalCost(p, sacrifice) + " gold)";
-                else line = "<b>" + IntroUI.SkillName(keep.skillID) + "</b> takes <b>" + Infusion.Name(GiveOf(p, sacrifice)) + "</b> from " + IntroUI.SkillName(sacrifice.skillID) + "  ·  [I] infuse (" + TotalCost(p, sacrifice) + " gold)";
+                // v1.1.4: a step-by-step guide (players found the flow confusing): what to do now, and where to look.
+                if (keep == null)
+                    line = "<color=#ffd27a>Infusing · step 1 of 3</color>  Pick the arcana to KEEP: point at it and press [I]  ·  " + Cost + " gold"
+                        + "\nYour six equipped arcana are on the loadout page (basic and dash too); every arcana you hold is also in its element's page"
+                        + (Infusion.DualAllowed ? "\nAn arcana infused this run takes a second element (dual)" : "");
+                else if (sacrifice == null)
+                    line = "<color=#ffd27a>Infusing · step 2 of 3</color>  Keeping " + IntroUI.SkillName(keep.skillID) + (Dual(keep) ? " (dual infusion)" : "")
+                        + "  ·  now pick the arcana to SACRIFICE and press [I]"
+                        + "\nAnother of yours, or a card on the merchant's shelf (in its element's page): its element goes into " + IntroUI.SkillName(keep.skillID) + "  ·  [I] on the kept one again cancels";
+                else if (Infusion.IsPure(keep.skillID))
+                    line = "<color=#ffd27a>Attuning · step 3 of 3</color>  Pure " + IntroUI.SkillName(keep.skillID) + " absorbs " + Infusion.Name(GiveOf(p, sacrifice)) + " from " + IntroUI.SkillName(sacrifice.skillID)
+                        + "  ·  press [I] again to attune (" + TotalCost(p, sacrifice) + " gold)\n+" + Mathf.RoundToInt(Albedo.AttunementBonus * 100f) + "% whenever it strikes with that element this run  ·  " + IntroUI.SkillName(sacrifice.skillID) + " is used up";
+                else if (Dual(keep))
+                    line = "<color=#ffd27a>Infusing · step 3 of 3</color>  " + IntroUI.SkillName(keep.skillID) + " will alternate " + Infusion.Name(Infusion.CurrentElement(keep)) + " and " + Infusion.Name(GiveOf(p, sacrifice))
+                        + "  ·  press [I] again to dual infuse (" + TotalCost(p, sacrifice) + " gold)\n" + IntroUI.SkillName(sacrifice.skillID) + " is used up  ·  point elsewhere and [I] to pick a different sacrifice";
+                else
+                    line = "<color=#ffd27a>Infusing · step 3 of 3</color>  " + IntroUI.SkillName(keep.skillID) + " takes " + Infusion.Name(GiveOf(p, sacrifice)) + " from " + IntroUI.SkillName(sacrifice.skillID)
+                        + "  ·  press [I] again to infuse (" + TotalCost(p, sacrifice) + " gold)\n" + IntroUI.SkillName(sacrifice.skillID) + " is used up  ·  point elsewhere and [I] to pick a different sacrifice";
+                // v1.1.7: under the cursor, what pressing [I] there would do (or why it can't).
+                if (cur != null && ShelfOnly(p, cur) == null)
+                {
+                    string name = IntroUI.SkillName(cur.skillID), el = Infusion.Name(Infusion.CurrentElement(cur));
+                    string what = null;
+                    bool bad = false;
+                    ElementType curEl;
+                    bool curInfused = Infusion.TryGet(cur.skillID, out curEl) || Infusion.IsPure(cur.skillID);
+                    if (keep == null) what = "[I] to keep this one" + (curInfused ? "  ·  U / " + Plugin.UnfuseButton.Value + " to un-infuse it" : "");
+                    else if (cur == keep) what = "the kept arcana  ·  [I] cancels";
+                    else if (sacrifice == null || cur != sacrifice)
+                    {
+                        ElementType give = GiveOf(p, cur), k2;
+                        bool same = Infusion.Name(give) == Infusion.Name(Infusion.CurrentElement(keep)) || (Infusion.TryGetSecond(keep.skillID, out k2) && Infusion.Name(give) == Infusion.Name(k2));
+                        if (Infusion.IsPure(keep.skillID)) same = false; // a Pure arcana absorbs any element
+                        if (same) { what = "same element as " + IntroUI.SkillName(keep.skillID) + ": can't give it anything"; bad = true; }
+                        else if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { what = "your equipped " + (cur.isBasic ? "basic" : "dash") + ": can't be sacrificed"; bad = true; }
+                        else if (Infusion.IsPure(keep.skillID)) what = "[I] to sacrifice it: Pure " + IntroUI.SkillName(keep.skillID) + " absorbs " + Infusion.Name(give);
+                        else what = "[I] to sacrifice it: " + IntroUI.SkillName(keep.skillID) + " becomes " + Infusion.Name(give);
+                    }
+                    line += "\n<color=" + (bad ? "#ff9f85" : "#c8c0b0") + ">Under the cursor: " + name + " (" + el + ")" + (what != null ? "  ·  " + what : "") + "</color>";
+                }
                 // v0.9.6: under the cursor, a card from the merchant's shelf (sacrifice only) and what it costs.
                 SkillStoreItem onShelf = cur != null ? ShelfOnly(p, cur) : null;
                 if (onShelf != null) line += "\n<color=#ffd27a>" + IntroUI.SkillName(cur.skillID) + ": on the merchant's shelf  ·  sacrifice only  ·  +" + ShelfPrice(onShelf) + " gold</color>";
@@ -1143,14 +1385,21 @@ namespace WolHybridBosses
                 List<ElementType> v = cur != null ? InfusionUnlocks.Versions(cur.skillID) : new List<ElementType>();
                 int opts = cur != null ? InfusionUnlocks.Options(cur.skillID).Count : 1;
                 // v1.1.2: Tomix's book at home lists only your infused arcana.
-                if (cur == null || v.Count == 0)
-                    line = "Tomix's book: only your infused arcana  ·  open an element, then [I] on an arcana to pick its version  ·  J / Interact: journal";
+                bool anyVersion = false;
+                foreach (string id in InfusionUnlocks.UnlockedIds) if (InfusionUnlocks.Versions(id).Count > 0) { anyVersion = true; break; }
+                if (!anyVersion) // v1.1.7: an empty book explained
+                    line = "<color=#ffd27a>No infused arcana yet</color>  During a run, Tomix waits beside the arcana merchant: keep one arcana, sacrifice another,"
+                        + "\nand the kept one takes the sacrificed one's element. Every version you make unlocks here, to choose before your next run.";
+                else if (cur == null || v.Count == 0)
+                    line = "Tomix's book: only your infused arcana  ·  open an element, then [I] on an arcana to pick its version";
                 else
                 {
                     int duals = InfusionUnlocks.Pairs(cur.skillID).Count;
                     line = "<b>[I] Switch version</b>  ·  " + IntroUI.SkillName(cur.skillID) + ": " + InfusionUnlocks.Label(InfusionUnlocks.SelectedRaw(cur.skillID))
-                        + "  ·  " + (opts - 1) + " infused version" + (opts - 1 == 1 ? "" : "s") + (duals > 0 ? " (" + duals + " dual)" : "") + "  ·  J / Interact: journal";
+                        + "  ·  " + (opts - 1) + " infused version" + (opts - 1 == 1 ? "" : "s") + (duals > 0 ? " (" + duals + " dual)" : "");
                     line += "\n" + Memory(cur, v);
+                    string pure = Albedo.Progress(cur.skillID); // v2.0.0
+                    if (pure != null) line += "\n" + pure;
                 }
             }
             if (message != null && Time.unscaledTime < messageUntil) line += "\n<color=#ffe9a8>" + message + "</color>";
@@ -1250,8 +1499,11 @@ namespace WolHybridBosses
             List<string> list;
             if (!unlocked.TryGetValue(skillID, out list)) unlocked[skillID] = list = new List<string>();
             if (list.Contains(name)) return;
+            bool wasPure = IsPureUnlocked(skillID);
             list.Add(name);
             Save();
+            RunSummary.Unlocked(skillID, name); // v1.1.9
+            if (!wasPure && IsPureUnlocked(skillID)) Albedo.Unlocked(skillID); // v2.0.0
             Plugin.Log.LogInfo("INFUSION unlocked " + name + "-infused " + skillID + " for good");
         }
 
@@ -1306,6 +1558,7 @@ namespace WolHybridBosses
             List<ElementType> v = Versions(skillID);
             foreach (ElementType e in v) opts.Add(Infusion.Name(e));
             foreach (ElementType[] p in Pairs(skillID)) opts.Add(Infusion.Name(p[0]) + "+" + Infusion.Name(p[1]));
+            if (IsPureUnlocked(skillID)) opts.Add(PureRaw); // v2.0.0: Albedo
             return opts;
         }
 
@@ -1356,9 +1609,58 @@ namespace WolHybridBosses
 
         internal static IEnumerable<string> UnlockedIds { get { Load(); return new List<string>(unlocked.Keys); } }
 
+        // v2.0.0, Magnum Opus / Albedo: an arcana with every base element unlocked as a single version (its own element
+        // aside; Radiant and Prism don't count) can be chosen Pure: white, and each hit strikes with the target's
+        // weakest element (Albedo). "Pure" is a chosen version like "Fire" or "Fire+Ice".
+        // v2.3.3: Water and Ice are one element here (either version counts): Ice was a 7th requirement, and a water
+        // arcana could never get its Ice version (Tomix gives a water arcana's element as Water; drops never roll Ice
+        // for it), so its Pure version was out of reach. An elemental arcana needs 5, a neutral one 6.
+        internal const string PureRaw = "Pure";
+        static readonly string[][] PureGroups = { new[] { "Fire" }, new[] { "Water", "Ice" }, new[] { "Earth" }, new[] { "Wind" }, new[] { "Thunder" }, new[] { "Chaos" } };
+
+        internal static int PureProgress(string skillID, out int need)
+        {
+            need = 0;
+            int have = 0;
+            if (string.IsNullOrEmpty(skillID)) return 0;
+            ElementType? own = OwnElement(skillID);
+            string ownName = own.HasValue ? Infusion.Name(own.Value) : null;
+            List<string> list;
+            Load();
+            unlocked.TryGetValue(skillID, out list);
+            foreach (string[] g in PureGroups)
+            {
+                if (Array.IndexOf(g, ownName) >= 0) continue; // its own element (a water arcana skips Water / Ice)
+                need++;
+                if (list != null && Array.Exists(g, e => list.Contains(e))) have++;
+            }
+            return have;
+        }
+
+        // The elements still missing toward Pure ("Water / Ice" counts as one), for Tomix's hint.
+        internal static List<string> PureMissing(string skillID)
+        {
+            List<string> res = new List<string>();
+            if (string.IsNullOrEmpty(skillID)) return res;
+            ElementType? own = OwnElement(skillID);
+            string ownName = own.HasValue ? Infusion.Name(own.Value) : null;
+            List<string> list;
+            Load();
+            unlocked.TryGetValue(skillID, out list);
+            foreach (string[] g in PureGroups)
+            {
+                if (Array.IndexOf(g, ownName) >= 0) continue;
+                if (list == null || !Array.Exists(g, e => list.Contains(e))) res.Add(string.Join(" / ", g));
+            }
+            return res;
+        }
+
+        internal static bool IsPureUnlocked(string skillID) { int need; int have = PureProgress(skillID, out need); return need > 0 && have >= need; }
+
         internal static string Label(string raw)
         {
             if (string.IsNullOrEmpty(raw)) return "original";
+            if (raw == PureRaw) return "Pure (Albedo)";
             return raw.Contains("+") ? raw.Replace("+", " / ") + " dual" : raw + "-infused";
         }
 

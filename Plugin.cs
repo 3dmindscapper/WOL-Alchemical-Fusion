@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -15,7 +15,7 @@ namespace WolHybridBosses
     [BepInDependency(MantleRobe.LegendApiGuid, BepInDependency.DependencyFlags.HardDependency)] // v1.1.1: required (the White Mantle robe, later content)
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "1.1.4";
+        public const string Version = "2.3.12";
         internal static ManualLogSource Log;
 
         internal static ConfigEntry<bool> ElementalGiants;
@@ -47,15 +47,15 @@ namespace WolHybridBosses
         internal static ConfigEntry<bool> FinalRoomBadge;
         internal static ConfigEntry<float> ChaosStageChance;
         internal static ConfigEntry<float> ChaosStageRewards;
-        internal static ConfigEntry<float> VariantChaosShare, VariantRadiantShare, VariantPrismShare, VariantArchonChance, RadiantHealthDropChance;
+        internal static ConfigEntry<float> VariantChaosShare, VariantRadiantShare, VariantPrismShare, VariantInfusedShare, VariantPureShare, VariantArchonChance, RadiantHealthDropChance;
         internal static ConfigEntry<bool> InfusionEnabled, InfusedCouncil, ElitesEnabled, TrialsEnabled, EchoEnabled, RivalScaleWithProgress;
         internal static ConfigEntry<float> EchoChance; // v0.9.2
         internal static ConfigEntry<float> ElementalNeutralChance; // v0.9.8
         internal static ConfigEntry<bool> BossFightsEnabled; internal static ConfigEntry<float> MinibossFightChance; // v0.9.11
         internal static ConfigEntry<bool> BountiesEnabled; internal static ConfigEntry<float> GrudgeChance; internal static ConfigEntry<string> ModifiersButton; // v0.9.16
-        internal static ConfigEntry<bool> NocturneFree, LeagueEnabled; internal static ConfigEntry<int> NocturnePreset; internal static ConfigEntry<float> AlchemistChance, TournamentChance, TeamMatchChance; // v1.1.0
+        internal static ConfigEntry<bool> NocturneFree, LeagueEnabled; internal static ConfigEntry<int> NocturnePreset; internal static ConfigEntry<float> AlchemistChance, PhilosopherChance, TournamentChance, TeamMatchChance; // v1.1.0 (v2.3.0: PhilosopherChance)
         internal static ConfigEntry<float> EliteChanceMultiplier, EliteInfusedDropChance, TrialChance;
-        internal static ConfigEntry<string> InfusionButtons;
+        internal static ConfigEntry<string> InfusionButtons, UnfuseButton;
         internal static ConfigEntry<float> InfusedDropChance, InfusedStockChance, UnlockedStockChance;
         internal static ConfigEntry<int> ChaosGiantPalette;
         internal static ConfigEntry<float> ChaosEnemyChance;
@@ -128,8 +128,10 @@ namespace WolHybridBosses
             VariantChaosShare = Config.Bind("StageVariants", "ChaosShare", 0.5f, "With WoL Arcanos installed, the share of variant stages that are Chaos. (Without Arcanos every variant stage is Chaos.)");
             VariantRadiantShare = Config.Bind("StageVariants", "RadiantShare", 0.35f, "With WoL Arcanos installed, the share of variant stages that are Radiant (Arcanos' Fulgor element).");
             VariantPrismShare = Config.Bind("StageVariants", "PrismShare", 0.15f, "With WoL Arcanos installed, the share of variant stages that are Prism (Arcanos' Prisma element).");
+            VariantPureShare = Config.Bind("StageVariants", "PureShare", 0.25f, "Once the Great Work is complete (beat the Pure Alchemist, its fourth phase), the share of variant stages that are Pure: enemies wield every element.");
+            VariantInfusedShare = Config.Bind("StageVariants", "InfusedShare", 0.4f, "Once the elements are unbound (beat the Primordial Alchemist with every Primordial robe), the share of variant stages that are Infused: two elements merged.");
             VariantArchonChance = Config.Bind("StageVariants", "ArchonChance", 0.25f, "With WoL Arcanos installed, chance that an elemental Archon (final champion or arena Archon) is a Radiant or Prism Archon instead.");
-            InfusionEnabled = Config.Bind("Infusion", "Enabled", true, "Tomix (Tomi's gold mixing-tome cousin) comes to the arcana merchant during runs: in his spellbook, keep one arcana and sacrifice another (yours or a card off the shelf) and the kept one takes the sacrificed one's element (damage type, status, +10% damage, its colours). Late in a run an infused arcana can take a second element (dual). Infused versions unlock for good and are chosen at Tomix beside Tomi in the Hub (his journal: J / pad Interact).");
+            InfusionEnabled = Config.Bind("Infusion", "Enabled", true, "Tomix (Tomi's gold mixing-tome cousin) comes to the arcana merchant during runs: in his spellbook, keep one arcana and sacrifice another (yours or a card off the shelf) and the kept one takes the sacrificed one's element (damage type, status, +10% damage, its colours). Late in a run an infused arcana can take a second element (dual). Infused versions unlock for good and are chosen at Tomix beside Tomi in the Hub.");
             InfusedCouncil = Config.Bind("Infusion", "InfusedCouncil", true, "A Council member (2nd and 3rd tier, when the tier has no Chaos/Radiant/Prism member) may have infused their element with another: same moveset, the other element's damage, status and colours, new lines, and a reward of that element. 15% / 25%, +20% from the second loop.");
             RivalScaleWithProgress = Config.Bind("RivalWizards", "ScaleWithProgress", true, "The rival's difficulty is rolled with Hard more likely deeper in the run (Easy/Medium/Hard %: first tier 60/30/10, second 30/45/25, third 15/40/45, later loops 5/30/65). Off: an even roll.");
             EchoEnabled = Config.Bind("RivalWizards", "EchoOfLastRun", true, "A rival portal can hold the Echo of your last run instead (your arcana with their infusions, robe and stat relics), once per run. Beating it gives a gold chest.");
@@ -142,6 +144,7 @@ namespace WolHybridBosses
             ModifiersButton = Config.Bind("Modifiers", "Button", "Skill4", "Controller action that opens the in-game modifiers menu while Tomi's or Tomix's spellbook is open in the Hub (F1 on the keyboard works anywhere in the Hub).");
             NocturneFree = Config.Bind("Nocturne", "Free", true, "Nocturne the Cardist's shuffle costs nothing (the game charges 10 gems).");
             NocturnePreset = Config.Bind("Nocturne", "Preset", 0, "Which shuffle Nocturne deals (chosen in her menu): 0 full shuffle, 1 arcana only, 2 robe and relic, 3 element build, 4 alchemist.");
+            PhilosopherChance = Config.Bind("FinalBoss", "PhilosopherChance", 0.2f, "Once the Great Work is complete (beat the Pure Alchemist): when the final room holds a champion, chance it is the Philosopher (the true final boss: empowered Pure arcana of every element). Beating it unlocks the Philosopher's Stone relic.");
             AlchemistChance = Config.Bind("FinalBoss", "AlchemistChance", 0.25f, "When the final room holds a champion: chance it is the Primordial Alchemist (white wizard, every arcana dual-infused). Beating it teaches an infused version; the first win gives the White Mantle.");
             LeagueEnabled = Config.Bind("RivalWizards", "League", true, "The Rival League: each element's rival is a named wizard who remembers your record; wins give league points and a rank (shown in the Hub) that makes rivals tougher and pays a gold bonus.");
             TournamentChance = Config.Bind("RivalWizards", "TournamentChance", 0.12f, "Chance that a rival portal holds a three-round tournament (one prize at the end) instead of a duel.");
@@ -151,6 +154,7 @@ namespace WolHybridBosses
             EliteInfusedDropChance = Config.Bind("Elites", "InfusedDropChance", 0.12f, "Chance that an elite (not an Infused one) drops an arcana that is already infused.");
             TrialsEnabled = Config.Bind("Trials", "Enabled", true, "Sometimes a trial portal opens on a stage: three waves with all your arcana forced into one element; clearing it drops an arcana already infused with that element.");
             TrialChance = Config.Bind("Trials", "Chance", 0.12f, "Chance per stage that a trial portal opens.");
+            UnfuseButton = Config.Bind("Infusion", "UnfuseButton", "Skill4", "Controller action that un-infuses the arcana under the cursor in Tomix's spellbook during a run (keyboard: U). It goes back to its original element for the rest of the run.");
             InfusionButtons = Config.Bind("Infusion", "Buttons", "Skill1,Skill2,Skill3", "Controller actions (the game's own input action names) that act as the infuse key [I] in Tomix's spellbook. The spellbook only uses Confirm and Cancel, so the arcana buttons are free. Other names: Interact, EquipMenu, Slide, Skill0..Skill5.");
             InfusedDropChance = Config.Bind("Infusion", "InfusedDropChance", 0.04f, "Chance that a dropped arcana comes already infused with another element.");
             InfusedStockChance = Config.Bind("Infusion", "InfusedStockChance", 0.08f, "Chance that an arcana in the merchant's stock is already infused (25% pricier).");
@@ -164,9 +168,12 @@ namespace WolHybridBosses
                 "Test hotkeys (F5-F12 with Ctrl / Shift / Alt; the full list is in the README). Off for normal play.");
 
             Log.LogInfo("WOL Alchemical Fusion " + Version + " starting; patches wait for the game's asset bundles.");
+            TestKeys.AllRobes = DebugKeys.Value; // v2.3.9: with the test hotkeys on, every mod robe starts unlocked (Alt+R toggles)
             MantleRobe.TryRegister(); // v1.1.0: the White Mantle robe via LegendAPI (data only: no patches, no assets)
             PrimordialRobes.TryRegister(); // v1.1.1: a robe per Archon element (data only)
             GrandmasterRobe.TryRegister(); // v1.1.1: the league's top rank
+            PhilosophersRobe.TryRegister(); // v2.2.0: Rubedo's final reward
+            PhilosophersStone.TryRegister(); // v2.3.0: the Philosopher's reward (a relic)
             StartCoroutine(PatchWhenGameReady());
         }
 

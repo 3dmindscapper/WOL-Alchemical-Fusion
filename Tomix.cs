@@ -8,7 +8,7 @@ namespace WolHybridBosses
 {
     // v1.1.1: Tomix, the Mixing Tome: Tomi's gold-leafed, scorch-marked cousin, and the one who does the infusing now.
     //   - Hub: he floats beside Tomi. His book is where you choose each arcana's version ([I] / pad arcana buttons),
-    //     and his journal (J / pad Interact while his book is open) lists your infusions page by page, per element.
+    //     (v1.1.8: his journal is gone; the book itself shows each arcana's versions.)
     //   - Runs: he (not Tomi) comes to the arcana merchant, and his book is where you infuse.
     //   Tomi's own book is the game's again, with nothing of ours in it.
     // He's a recoloured spellbook NPC (Tomi's prefab on the Radiant ramp: gold), with a name over his head. Talking to
@@ -66,7 +66,7 @@ namespace WolHybridBosses
                 subStyle = GameFont.Style(GUI.skin.label, 12, TextAnchor.MiddleCenter, false, true);
             }
             GameFont.Shadowed(new Rect(sp.x - 150f, Screen.height - sp.y - 30f, 300f, 22f), Tomix.Name, nameStyle, Tomix.Gold);
-            GameFont.Shadowed(new Rect(sp.x - 150f, Screen.height - sp.y - 12f, 300f, 18f), TomiInfusion.InRun ? "infusions" : "versions  ·  journal", subStyle, new Color(0.9f, 0.85f, 0.7f));
+            GameFont.Shadowed(new Rect(sp.x - 150f, Screen.height - sp.y - 12f, 300f, 18f), Tomix.Subtitle, subStyle, new Color(0.9f, 0.85f, 0.7f));
         }
     }
 
@@ -108,6 +108,37 @@ namespace WolHybridBosses
 
         internal static void SayMixed() { RivalSpeech.Say(Name, Pick(Mixed), Gold, 3f); }
 
+        // v1.1.7: player guidance. The label under his name says what he's for; the first two times his book opens in a
+        // run (and the first time at home) he explains instead of a joke. Counted in the progress file.
+        internal static bool AnyInfused
+        {
+            get { foreach (string id in InfusionUnlocks.UnlockedIds) if (InfusionUnlocks.Versions(id).Count > 0) return true; return false; }
+        }
+
+        internal static string Subtitle
+        {
+            get
+            {
+                if (TomiInfusion.InRun) return "Interact: infuse your arcana";
+                return AnyInfused ? "Interact: choose infused versions" : "infuses arcana during runs";
+            }
+        }
+
+        static string Guide()
+        {
+            if (TomiInfusion.InRun)
+            {
+                if (Progress.GetInt("guide.tomix.run") >= 2) return null;
+                Progress.AddInt("guide.tomix.run", 1);
+                return "Here's how it works! Point at the arcana you want to KEEP and press I (or an arcana button). Then point at one to SACRIFICE: its element goes into the first. The bar up top walks you through it!";
+            }
+            if (Progress.GetBool("guide.tomix.home")) return null;
+            Progress.SetBool("guide.tomix.home", true);
+            return AnyInfused
+                ? "In here you pick which version of each infused arcana you take on your next run: open an element, point at it and press I."
+                : "Nothing infused yet! Find me beside the arcana merchant during a run, bring two arcana and a little gold, and we'll mix something.";
+        }
+
         // Make a spellbook NPC into Tomix.
         internal static void Make(SpellBookNpc npc)
         {
@@ -128,7 +159,9 @@ namespace WolHybridBosses
                 if (room == null || room.AnyUIOpen) return false;
                 Player p = Traverse.Create(npc).Field("player").GetValue() as Player ?? Elites.Player0;
                 if (p == null) return false;
-                RivalSpeech.Say(Name, Pick(TomiInfusion.InRun ? RunHello : HubHello), Gold, 3.5f);
+                string guide = Guide();
+                if (guide != null) RivalSpeech.Say(Name, guide, Gold, 7f);
+                else RivalSpeech.Say(Name, Pick(TomiInfusion.InRun ? RunHello : HubHello), Gold, 3.5f);
                 openedByTomix = true;
                 try { if (npc.anim != null) npc.anim.Play("Straighten", 0, 0f); } catch (Exception) { }
                 room.OpenSpellBook(p, npc.transform.position);
@@ -140,12 +173,17 @@ namespace WolHybridBosses
 
         // In the Hub: beside Tomi, once per visit.
         // v1.1.2: across from Tomi. Tomi hovers over a planter; the matching planter nearby (same sprite) gets Tomix,
-        // at the same offset. Waits up to 10s for Tomi (he can appear a moment after the scene). Fallback: 3 to his right.
+        // at the same offset. Elsewhere it waits for Tomi; in the Hub, Tomix takes his own planter after a few seconds whether Tomi has beamed in or not (v1.1.6). Fallback: 3 to his right.
+        static readonly Vector2 HubTomiSpot = new Vector2(14f, 8f);
+
         internal static IEnumerator BesideTomi()
         {
             string scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().name;
             SpellBookNpc tomi = null;
-            for (float t = 0f; t < 10f && tomi == null; t += 0.5f)
+            // v1.1.6: Tomi beams into the Hub on his own schedule (once well past 10s, and Tomix never came): wait as long
+            // as you stay in this scene. One cheap lookup every half second.
+            bool hub = scene == "Hub";
+            for (float t = 0f; t < 900f && tomi == null; t += 0.5f)
             {
                 yield return new WaitForSeconds(0.5f);
                 if (!Plugin.InfusionEnabled.Value || !TomiInfusion.AtHome || UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != scene) yield break;
@@ -154,19 +192,35 @@ namespace WolHybridBosses
                     if (IsTomix(s)) yield break; // already here
                     if (tomi == null) tomi = s;
                 }
+                if (hub && tomi == null && t >= 6f) break; // the Hub's Tomi has a fixed spot: don't wait for him
             }
-            if (tomi == null) { Plugin.Log.LogInfo("TOMIX: no Tomi in " + scene); yield break; }
+            if (tomi == null && !hub) { Plugin.Log.LogInfo("TOMIX: no Tomi in " + scene); yield break; }
             // The Hub's planters are built from small pieces the search can't pair, so the Hub uses the measured spot:
-            // the matching planter is about 8 units to Tomi's right. Elsewhere (your house) the search, then a fallback.
-            Vector2 at = scene == "Hub" ? (Vector2)tomi.transform.position + new Vector2(8.1f, 0f) : Opposite(tomi);
+            // the matching planter is about 8 units to Tomi's right; the game always puts the Hub's Tomi at (14, 8)
+            // (SkillStoreItem.SpawnTomi), so Tomix needs no Tomi there. Elsewhere (your house) the search, then a fallback.
+            Vector2 tomiAt = tomi != null ? (Vector2)tomi.transform.position : HubTomiSpot;
+            Vector2 at = hub ? tomiAt + new Vector2(8.1f, 0f) : Opposite(tomi);
             SpellBookNpc spawned = TomiInfusion.SpawnAt(at, false);
-            if (spawned != null) { Make(spawned); if (scene == "Hub") BreakTree(at); CopyLight(tomi, at - (Vector2)tomi.transform.position); }
-            Plugin.Log.LogInfo("TOMIX placed in " + scene + " at " + at + " (Tomi at " + (Vector2)tomi.transform.position + ")");
+            if (spawned != null)
+            {
+                Make(spawned);
+                Beam(at); // v1.1.6: the game's own arrival beam, as SkillStoreItem.SpawnTomi plays it for Tomi
+                if (hub) BreakTree(at);
+            }
+            Plugin.Log.LogInfo("TOMIX placed in " + scene + " at " + at + (tomi != null ? " (Tomi at " + tomiAt + ")" : " (Tomi not here yet)"));
         }
 
-        // v1.1.2: the shaft of light that falls through the tree onto Tomi: a scenery sprite over him (not part of his
-        // object). Copied over Tomix at the same offset. Everything near and above Tomi is logged, to check in game.
-        static readonly string[] LightWords = { "light", "ray", "beam", "shaft", "sun", "god", "glow", "shine", "teleport" };
+        // v1.1.6: the beam Tomi arrives in (SkillStoreItem.SpawnTomi plays the pooled "TeleportEffect" over his spot,
+        // then a one-frame hit breaks the planter tree), played the same way over Tomix.
+        static void Beam(Vector2 at)
+        {
+            try
+            {
+                AnimEffect fx = PoolManager.GetPoolItem<AnimEffect>("TeleportEffect");
+                if (fx != null) fx.Play(at, string.Empty, 0f, default(Vector2), 1f, 1f, null);
+            }
+            catch (Exception ex) { Plugin.Log.LogWarning("TOMIX beam: " + ex.Message); ArcanosBridge.Fx("Teletransporte", at); }
+        }
 
         // The planter tree where Tomix lands breaks, as Tomi's did (the game's own Tree.Break: wood and leaves fly).
         static void BreakTree(Vector2 at)
@@ -188,48 +242,6 @@ namespace WolHybridBosses
             catch (Exception ex) { Plugin.Log.LogWarning("TOMIX tree: " + ex.Message); }
         }
 
-        static void CopyLight(SpellBookNpc tomi, Vector2 delta)
-        {
-            try
-            {
-                Vector2 tp = tomi.transform.position;
-                List<string> near = new List<string>();
-                List<GameObject> copy = new List<GameObject>();
-                foreach (SpriteRenderer sr in UnityEngine.Object.FindObjectsOfType<SpriteRenderer>())
-                {
-                    if (sr == null || sr.sprite == null || !sr.enabled || sr.transform.IsChildOf(tomi.transform)) continue;
-                    if (sr.transform.root.name.StartsWith("HB_") || sr.GetComponentInParent<Entity>() != null || sr.GetComponentInParent<Canvas>() != null) continue;
-                    Bounds b = sr.bounds;
-                    if (Mathf.Abs(b.center.x - tp.x) > 3f || b.max.y < tp.y + 1f || b.min.y > tp.y + 3f) continue;
-                    string n = (sr.name + " " + sr.sprite.name).ToLowerInvariant();
-                    if (near.Count < 14) near.Add(sr.name + "/" + sr.sprite.name + " " + b.size.ToString("0.0"));
-                    bool lightish = false;
-                    foreach (string w in LightWords) if (n.Contains(w)) { lightish = true; break; }
-                    if (!lightish || b.size.x > 8f) continue;
-                    // A bare "Sprite" child of an effect: copy the effect (its animator lives on the parent).
-                    GameObject node = sr.gameObject;
-                    Transform par = node.transform.parent;
-                    if (par != null && par.childCount <= 4 && par.GetComponent<Entity>() == null && par.GetComponent<Npc>() == null) node = par.gameObject;
-                    if (!copy.Contains(node)) copy.Add(node);
-                }
-                copy.RemoveAll(go => copy.Exists(o => o != go && go.transform.IsChildOf(o.transform))); // a parent's copy brings its children
-                foreach (GameObject go in copy)
-                {
-                    // v1.1.3: outside its pool (a pooled effect's copy in the pool could be handed out or returned
-                    // by the game), and gone once it has played: the beam is Tomi's arrival effect.
-                    bool pooled = go.transform.parent != null && go.transform.parent.name.IndexOf("Pool", StringComparison.OrdinalIgnoreCase) >= 0;
-                    GameObject c = UnityEngine.Object.Instantiate(go, pooled ? null : go.transform.parent);
-                    c.name = "HB_TomixLight " + go.name;
-                    c.transform.position = go.transform.position + (Vector3)delta;
-                    c.transform.localScale = pooled ? go.transform.lossyScale : go.transform.localScale;
-                    if (pooled) UnityEngine.Object.Destroy(c, 6f);
-                }
-                List<string> names = new List<string>();
-                foreach (GameObject go in copy) names.Add(go.name + (go.transform.parent != null ? " in " + go.transform.parent.name : ""));
-                Plugin.Log.LogInfo("TOMIX light: " + (copy.Count > 0 ? "copied " + string.Join(", ", names.ToArray()) : "none found") + " | near Tomi: " + string.Join("; ", near.ToArray()));
-            }
-            catch (Exception ex) { Plugin.Log.LogWarning("TOMIX light failed: " + ex.Message); }
-        }
 
         static readonly string[] NotStands ={ "arrow", "pickup", "shadow", "prompt", "icon", "glow", "light", "halo", "emote", "cursor", "card" };
 
@@ -284,117 +296,8 @@ namespace WolHybridBosses
         static bool Prefix(SpellBookNpc __instance) { return !Tomix.IsTomix(__instance) || Tomix.Interact(__instance); }
     }
 
-    // Tomix's journal: open over his book in the Hub. One page per element, listing every arcana with a single
-    // version of it and every dual pair that includes it.
-    internal class TomixJournal : MonoBehaviour
-    {
-        internal static bool IsOpen { get; private set; }
-        int page, scroll;
-        float openedAt, bookSince = -1f;
-        const int Rows = 9;
-        static GUIStyle titleStyle, rowStyle, small;
-        static Font styleFont;
-
-        static List<string> Elements()
-        {
-            List<string> l = new List<string> { "Fire", "Water", "Ice", "Earth", "Wind", "Thunder", "Chaos" };
-            if (ArcanosBridge.Present) { l.Add("Radiant"); l.Add("Prism"); }
-            return l;
-        }
-
-        static bool Pad(ChaosInputDevice dev, string a) { if (dev == null) return false; try { return dev.GetButtonDown(a); } catch (Exception) { return false; } }
-
-        void Update()
-        {
-            if (!TomiInfusion.TomixOpen || TomiInfusion.InRun || ModifiersMenu.IsOpen) { IsOpen = false; bookSince = -1f; return; }
-            if (bookSince < 0f) bookSince = Time.unscaledTime;
-            ChaosInputDevice dev = TomiInfusion.Device;
-            if (!IsOpen)
-            {
-                // v1.1.2: not from the Interact press that opened his book (it popped the journal open the first time).
-                if (Time.unscaledTime - bookSince < 0.6f) return;
-                if (Input.GetKeyDown(KeyCode.J) || Pad(dev, "Interact")) { IsOpen = true; page = 0; scroll = 0; openedAt = Time.unscaledTime; }
-                return;
-            }
-            if (Time.unscaledTime - openedAt < 0.2f) return;
-            if (Input.GetKeyDown(KeyCode.J) || Input.GetKeyDown(KeyCode.Escape) || Pad(dev, "Interact")) { IsOpen = false; return; }
-            int n = Elements().Count;
-            if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || Pad(dev, "Skill2")) { page = (page + 1) % n; scroll = 0; }
-            if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Pad(dev, "Skill1")) { page = (page - 1 + n) % n; scroll = 0; }
-            if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S) || Pad(dev, "Skill3")) scroll++;
-            if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) scroll = Mathf.Max(0, scroll - 1);
-        }
-
-        sealed class Entry { public string Id, Text; public bool Dual; }
-
-        static List<Entry> EntriesFor(string el)
-        {
-            List<Entry> list = new List<Entry>();
-            foreach (string id in InfusionUnlocks.UnlockedIds)
-            {
-                foreach (ElementType v in InfusionUnlocks.Versions(id))
-                    if (Infusion.Name(v) == el) list.Add(new Entry { Id = id, Text = el + "-infused" });
-                foreach (ElementType[] pr in InfusionUnlocks.Pairs(id))
-                {
-                    string a = Infusion.Name(pr[0]), b = Infusion.Name(pr[1]);
-                    if (a != el && b != el) continue;
-                    string other = a == el ? b : a;
-                    list.Add(new Entry { Id = id, Text = "dual with <color=#" + ColorUtility.ToHtmlStringRGB(Infusion.ColorOf(a == el ? pr[1] : pr[0])) + ">" + other + "</color>", Dual = true });
-                }
-            }
-            list.Sort((x, y) => { int c = string.Compare(IntroUI.SkillName(x.Id), IntroUI.SkillName(y.Id), StringComparison.OrdinalIgnoreCase); return c != 0 ? c : x.Dual.CompareTo(y.Dual); });
-            return list;
-        }
-
-        static ElementType? ElementByName(string n) { return InfusionUnlocks.FromName(n); }
-
-        void OnGUI()
-        {
-            if (!IsOpen) return;
-            if (rowStyle == null || GameFont.Changed(ref styleFont))
-            {
-                titleStyle = GameFont.Style(GUI.skin.label, 22, TextAnchor.MiddleCenter, true);
-                rowStyle = GameFont.Style(GUI.skin.label, 16, TextAnchor.MiddleLeft, false, true);
-                small = GameFont.Style(GUI.skin.label, 12, TextAnchor.MiddleCenter, false, true);
-            }
-            List<string> els = Elements();
-            page = Mathf.Clamp(page, 0, els.Count - 1);
-            string el = els[page];
-            ElementType? et = ElementByName(el);
-            Color ec = et.HasValue ? Infusion.ColorOf(et.Value) : Color.white;
-            List<Entry> entries = EntriesFor(el);
-            int singles = entries.FindAll(x => !x.Dual).Count;
-            scroll = entries.Count <= Rows ? 0 : scroll % (entries.Count - Rows + 1);
-
-            float w = Mathf.Min(620f, Screen.width - 40f), h = 132f + 36f * Rows;
-            Rect box = new Rect((Screen.width - w) / 2f, Mathf.Max(20f, (Screen.height - h) / 2f), w, h);
-            Color old = GUI.color;
-            GUI.color = new Color(0.07f, 0.05f, 0.03f, 0.95f);
-            GUI.DrawTexture(box, Texture2D.whiteTexture);
-            GUI.color = new Color(ec.r, ec.g, ec.b, 0.95f);
-            GUI.DrawTexture(new Rect(box.x, box.y, box.width, 3f), Texture2D.whiteTexture);
-            GUI.DrawTexture(new Rect(box.x, box.yMax - 3f, box.width, 3f), Texture2D.whiteTexture);
-            GUI.color = old;
-            GameFont.Shadowed(new Rect(box.x, box.y + 8f, box.width, 30f), "Tomix's Journal  ·  " + el, titleStyle, ec);
-            GameFont.Shadowed(new Rect(box.x, box.y + 38f, box.width, 18f), "page " + (page + 1) + " of " + els.Count + "  ·  " + singles + " infused  ·  " + (entries.Count - singles) + " dual", small, new Color(0.85f, 0.8f, 0.7f));
-            float y = box.y + 62f;
-            if (entries.Count == 0)
-                GameFont.Shadowed(new Rect(box.x + 30f, y, box.width - 60f, 24f), "Nothing mixed with " + el + " yet. Bring me reagents during a run!", rowStyle, new Color(0.75f, 0.7f, 0.6f));
-            for (int i = scroll; i < entries.Count && i < scroll + Rows; i++)
-            {
-                Entry e = entries[i];
-                Sprite icon = IntroUI.SkillIcon(e.Id);
-                if (icon != null) IntroUI.DrawSprite(new Rect(box.x + 28f, y + 2f, 30f, 30f), icon, Color.white);
-                GameFont.Shadowed(new Rect(box.x + 68f, y + 6f, box.width - 96f, 24f), IntroUI.SkillName(e.Id) + "   <color=#" + ColorUtility.ToHtmlStringRGB(ec) + ">" + (e.Dual ? "" : e.Text) + "</color>" + (e.Dual ? e.Text : ""), rowStyle, new Color(0.95f, 0.92f, 0.85f));
-                y += 36f;
-            }
-            GameFont.Shadowed(new Rect(box.x, box.yMax - 28f, box.width, 20f),
-                "Left / Right (pad Skill1 / Skill2): element  ·  Up / Down (pad Skill3): scroll  ·  J / Esc (pad Interact): close", small, new Color(0.8f, 0.75f, 0.65f));
-        }
-    }
-
     // v1.1.2: Tomix's book reads as his: while it's open, "Arcana" in the book's labels becomes "Infusions", and each
-    // element's "collected / total" count becomes how many of that element's arcana you've infused. Tomi uses the
+    // element's "collected / total" count shows what he can work with (v1.1.11: in runs too; see ApplyCounts). Tomi uses the
     // same book screen, so everything changed is put back when it's his book again.
     internal class TomixBookText : MonoBehaviour
     {
@@ -403,7 +306,6 @@ namespace WolHybridBosses
         List<UnityEngine.UI.Text> texts = new List<UnityEngine.UI.Text>();
         SpellBookUI cachedFor;
         float nextScan;
-        static readonly System.Text.RegularExpressions.Regex Count = new System.Text.RegularExpressions.Regex(@"^\s*\d+\s*/\s*\d+\s*$");
         static readonly System.Text.RegularExpressions.Regex Arcana = new System.Text.RegularExpressions.Regex("arcana", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         void Scan(SpellBookUI ui)
@@ -416,44 +318,60 @@ namespace WolHybridBosses
             nextScan = Time.unscaledTime + 1f;
         }
 
-        // The element a count belongs to: a label beside it naming the element (English labels).
-        static ElementType? RowElement(UnityEngine.UI.Text count)
+        // v1.1.11: the element page's counters (SBElementPageUI.eleCounterDict, one Text per element, normally
+        // "collected / total") show what Tomix can work with on each page: in a run, how many arcana you can fuse there
+        // (yours and the merchant's shelf, the same list the book shows); at home, how many have infused versions.
+        Dictionary<ElementType, int> counts;
+        float countsAt = -10f;
+
+        Dictionary<ElementType, int> Counts()
         {
-            for (Transform t = count.transform.parent; t != null && t.parent != null; t = t.parent)
+            if (counts != null && Time.unscaledTime - countsAt < 0.5f) return counts;
+            countsAt = Time.unscaledTime;
+            counts = new Dictionary<ElementType, int>();
+            Player p = Elites.Player0;
+            HashSet<string> ids = TomiInfusion.BookFilter(p);
+            if (p == null || ids == null || p.skillsDict == null) return counts;
+            foreach (string id in ids)
             {
-                foreach (UnityEngine.UI.Text other in t.GetComponentsInChildren<UnityEngine.UI.Text>(true))
-                {
-                    if (other == count || other.text == null) continue;
-                    switch (other.text.Trim().ToUpperInvariant())
-                    {
-                        case "FIRE": return ElementType.Fire;
-                        case "WATER": return ElementType.Water;
-                        case "AIR": case "WIND": return ElementType.Air;
-                        case "EARTH": return ElementType.Earth;
-                        case "LIGHTNING": case "THUNDER": return ElementType.Lightning;
-                        case "CHAOS": return ElementType.Chaos;
-                        case "RADIANCE": case "RADIANT": return ArcanosBridge.ElementFor(StageVariant.Radiant);
-                        case "PRISM": return ArcanosBridge.ElementFor(StageVariant.Prism);
-                    }
-                }
-                if (t.GetComponentsInChildren<UnityEngine.UI.Text>(true).Length > 4) break; // reached the page, not the row
+                Player.SkillState s;
+                if (!p.skillsDict.TryGetValue(id, out s) || s == null) continue; // v2.2.0: signatures count too
+                int n; counts.TryGetValue(s.element, out n); counts[s.element] = n + 1;
             }
-            return null;
+            return counts;
         }
 
-        static int InfusedOf(SpellBookUI ui, ElementType el)
+        void ApplyCounts(SpellBookUI ui)
         {
-            System.Collections.IDictionary d = Traverse.Create(ui).Field("eleSpellDict").GetValue() as System.Collections.IDictionary;
-            if (d == null || !d.Contains(el)) return 0;
-            System.Collections.ICollection l = d[el] as System.Collections.ICollection;
-            return l != null ? l.Count : 0;
+            try
+            {
+                object sbRef = Traverse.Create(ui).Field("sbRef").GetValue();
+                object page = sbRef != null ? Traverse.Create(sbRef).Field("elementPage").GetValue() : null;
+                Dictionary<ElementType, UnityEngine.UI.Text> texts2 = page != null ? Traverse.Create(page).Field("eleCounterDict").GetValue() as Dictionary<ElementType, UnityEngine.UI.Text> : null;
+                if (texts2 == null) return;
+                Dictionary<ElementType, int> c = Counts();
+                bool run = TomiInfusion.InRun;
+                foreach (KeyValuePair<ElementType, UnityEngine.UI.Text> kv in texts2)
+                {
+                    UnityEngine.UI.Text t = kv.Value;
+                    if (t == null) continue;
+                    int n; c.TryGetValue(kv.Key, out n);
+                    string next = n + (run ? " to fuse" : " infused");
+                    if (t.text == next) continue;
+                    if (!written.ContainsKey(t) || t.text != written[t]) original[t] = t.text; // the game's own count
+                    written[t] = next;
+                    t.text = next;
+                }
+            }
+            catch (Exception) { }
         }
 
         void LateUpdate()
         {
             SpellBookUI ui = TomiInfusion.UI;
-            bool tomix = TomiInfusion.TomixOpen && !TomiInfusion.InRun;
-            if (!tomix) { Restore(); return; }
+            bool tomix = TomiInfusion.TomixOpen;
+            if (!tomix) { Restore(); counts = null; return; }
+            ApplyCounts(ui);
             if (ui != cachedFor || Time.unscaledTime > nextScan) Scan(ui);
             foreach (UnityEngine.UI.Text t in texts)
             {
@@ -461,13 +379,7 @@ namespace WolHybridBosses
                 string w;
                 if (written.TryGetValue(t, out w) && t.text == w) continue; // ours, still shown
                 string cur = t.text, next = null;
-                if (Count.IsMatch(cur))
-                {
-                    ElementType? el = RowElement(t);
-                    if (el.HasValue) next = InfusedOf(ui, el.Value) + " infused";
-                }
-                else if (Arcana.IsMatch(cur))
-                    next = Arcana.Replace(cur, m => m.Value == m.Value.ToUpperInvariant() ? "INFUSIONS" : "Infusions");
+                if (Arcana.IsMatch(cur)) next = Arcana.Replace(cur, m => m.Value == m.Value.ToUpperInvariant() ? "INFUSIONS" : "Infusions");
                 if (next == null || next == cur) continue;
                 original[t] = cur; // the game's text (it rewrites labels as you browse: the latest one is kept)
                 written[t] = next;
