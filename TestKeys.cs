@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -52,9 +52,12 @@ namespace WolHybridBosses
                 else if (Input.GetKeyDown(KeyCode.P)) { FinalRun.ForcePhilosopher(); Debug.JumpToFinal(); } // v2.3.0: the Philosopher final
                 else if (Input.GetKeyDown(KeyCode.O)) NextPhase(); // v2.3.5
                 else if (Input.GetKeyDown(KeyCode.H)) MinibossFights.TestFight(MinibossFight.Homunculus); // v2.3.16
+                else if (Input.GetKeyDown(KeyCode.A)) DropAlchemy(true);  // v2.4.6: every new arcana, as cards around you
+                else if (Input.GetKeyDown(KeyCode.L)) DropAlchemy(false); // v2.4.6: every new relic, around you
                 else if (Input.GetKeyDown(KeyCode.B)) RivalEvent.OpenModeHere(RivalMode.Rebis);        // v2.3.16
                 else if (Input.GetKeyDown(KeyCode.S)) { CouncilSpecials.ForceNext = CouncilSpecial.Shade; CouncilCorruption.JumpToCouncil(); }     // v2.3.18: this tier's Council as the Shade
                 else if (Input.GetKeyDown(KeyCode.Y)) { CouncilSpecials.ForceNext = CouncilSpecial.Ouroboros; CouncilCorruption.JumpToCouncil(); } // v2.3.18: this tier's Council as Ouroboros
+                else if (Input.GetKeyDown(KeyCode.K)) CouncilCorruption.JumpToCouncilPlain(); // v2.4.28: this tier's Council fight, plain (start a run first)
                 else if (Input.GetKeyDown(KeyCode.C)) { FinalRun.ForceCitrinitas(); Debug.JumpToFinal(); }                                      // v2.3.18: Citrinitas in the final room
                 else if (Input.GetKeyDown(KeyCode.R)) // v2.3.9: every mod robe in the wardrobe, this session
                 {
@@ -99,6 +102,30 @@ namespace WolHybridBosses
             Bounties.Have = Mathf.Max(0, Bounties.Need - 1);
             BountyKind k = Bounties.Kind == BountyKind.Elites ? BountyKind.Elite : Bounties.Kind;
             Bounties.Report(k, Bounties.Detail);
+        }
+
+        // v2.4.6 (Alt+A / Alt+L): the mod's arcana (Solve, Coagula, Athanor, Azoth's Mirror, the Council Echoes) or
+        // its infusion relics, dropped in a ring around you, whether unlocked or not.
+        static void DropAlchemy(bool arcana)
+        {
+            Player p = Elites.Player0;
+            if (p == null) return;
+            List<string> ids = new List<string>();
+            if (arcana) { if (Plugin.CustomArcana.Value) foreach (AlchemicalArcanaDef d in AlchemicalArcana.All) ids.Add(d.ID); }
+            else foreach (AlchemyRelicDef d in AlchemyRelics.All) ids.Add(d.ID);
+            if (ids.Count == 0) { IntroUI.Show("Nothing to drop", "The mod's arcana are off (config Arcana.CustomArcana)", Color.white, null, 2.5f); return; }
+            for (int i = 0; i < ids.Count; i++)
+            {
+                Vector2 at = (Vector2)p.transform.position + (Vector2)(Quaternion.Euler(0f, 0f, i * 360f / ids.Count) * Vector3.right * 3f);
+                try
+                {
+                    if (arcana) LootManager.DropSkill(at, 1, ids[i], 0f, 0f, null, false, false);
+                    else LootManager.DropItem(at, 1, ids[i], false, 0f);
+                }
+                catch (Exception ex) { Plugin.Log.LogWarning("TEST drop " + ids[i] + ": " + ex.Message); }
+            }
+            IntroUI.Show(arcana ? "The mod's arcana" : "The infusion relics", ids.Count + " dropped around you  ·  test key", new Color(0.95f, 0.8f, 0.45f), null, 2.5f);
+            Plugin.Log.LogInfo("TEST dropped " + string.Join(", ", ids.ToArray()));
         }
 
         static void Gold(int amount)

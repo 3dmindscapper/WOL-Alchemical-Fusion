@@ -31,7 +31,7 @@ namespace WolHybridBosses
             get
             {
                 float c = 0.04f + 0.03f * Mathf.Max(0, GameController.tierCount) + (GameController.loopCount >= 1 ? 0.04f : 0f);
-                return c * Mathf.Max(0f, Plugin.EliteChanceMultiplier.Value) * GameModes.HardScale; // v2.4.1: Hard Work
+                return c * Mathf.Max(0f, Plugin.EliteChanceMultiplier.Value) * GameModes.HardScale * (PactModifiers.EliteSwarm ? 2f : 1f); // v2.4.1: Hard Work (v2.4.3: Pact, Elite Swarm)
             }
         }
 

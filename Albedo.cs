@@ -145,9 +145,11 @@ namespace WolHybridBosses
             Dictionary<string, int> a;
             if (!attuned.TryGetValue(skillID, out a)) attuned[skillID] = a = new Dictionary<string, int>();
             string n = Infusion.Name(el);
-            int s; a.TryGetValue(n, out s); a[n] = s + 1;
-            Plugin.Log.LogInfo("ALBEDO " + skillID + " attuned to " + n + " x" + (s + 1));
-            return s + 1;
+            int s; a.TryGetValue(n, out s);
+            int add = AlchemyRelics.SalAmmoniac ? 2 : 1; // v2.4.3: Sal Ammoniac
+            a[n] = s + add;
+            Plugin.Log.LogInfo("ALBEDO " + skillID + " attuned to " + n + " x" + (s + add));
+            return s + add;
         }
 
         internal static string AttunementText(string skillID)

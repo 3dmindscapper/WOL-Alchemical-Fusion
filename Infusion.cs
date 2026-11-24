@@ -16,7 +16,7 @@ namespace WolHybridBosses
     // be chosen per arcana at Tomi in the Hub (InfusionUnlocks).
     internal static class Infusion
     {
-        internal const float DamageBonus = 1.10f;
+        internal static float DamageBonus { get { return AlchemyRelics.Catalyst ? 1.20f : 1.10f; } } // v2.4.3: the Catalyst relic
         internal static ElementType? ForcedElement; // v0.8.0: set while an infusion trial runs (TrialEvent)
         static readonly Dictionary<string, ElementType> infused = new Dictionary<string, ElementType>();
         static readonly Dictionary<string, string> pending = new Dictionary<string, string>(); // pre-infused drops / stock until picked up: "Fire", "Fire+Ice" or "Pure" (v2.3.13)
@@ -411,7 +411,7 @@ namespace WolHybridBosses
                     int n;
                     dualCount.TryGetValue(info.skillID, out n);
                     dualCount[info.skillID] = n + 1;
-                    pick = n % 2 == 0 ? el : el2;
+                    pick = PactModifiers.Unstable ? (UnityEngine.Random.value < 0.5f ? el : el2) : n % 2 == 0 ? el : el2; // v2.4.3: Pact, Unstable Mixture
                     if (dualPick.Count > 8192) dualPick.Clear();
                     dualPick[info] = pick;
                 }
@@ -442,6 +442,13 @@ namespace WolHybridBosses
                     if (!ArcanosBridge.SetElement(atk, el)) info.elementType = el; // Arcanos' own element on a player attack, as its arcana do
                 }
                 else SetStatus(info, el, chance, level);
+                // v2.4.3 Mercury Vial: every third cast of a dual arcana carries both elements' status.
+                ElementType m1, m2;
+                if (!forced && AlchemyRelics.MercuryVial && TryGet(info.skillID, out m1) && TryGetSecond(info.skillID, out m2))
+                {
+                    int dc; dualCount.TryGetValue(info.skillID, out dc);
+                    if (dc > 0 && dc % 3 == 0) SetStatus(info, Same(el, m1) ? m2 : m1, chance, level);
+                }
             }
             string key = dualKey ?? RampKey(el);
             if (key != null) { CouncilCorruption.PreviewRecolor(atk, key); PaletteFx(atk, key); }
@@ -622,6 +629,7 @@ namespace WolHybridBosses
                 if (cards[i] == null) continue;
                 string key = icons[i] != null ? RecolorEngine.KeyOf(icons[i].sprite) : null;
                 cards[i].color = key != null ? Color.Lerp(Color.white, ElementRamps.MidOf(key), 0.55f) : Color.white; // v0.9.18: duals mix both
+                VersionBorders.Book(cards[i], key); // v2.4.2: the version's border
             }
         }
     }
@@ -871,7 +879,7 @@ namespace WolHybridBosses
         }
 
         // v1.1.9: the shelf card's text was written before it became infused: write it again (now with the infusion line).
-        static void Redescribe(SkillStoreItem item)
+        internal static void Redescribe(SkillStoreItem item)
         {
             try
             {
@@ -907,6 +915,7 @@ namespace WolHybridBosses
             {
                 // v0.9.1: runs only: the Hub's shop already has its own Tomi (this added a second one beside him).
                 if (!Plugin.InfusionEnabled.Value || __instance == null || (Level.isBossRushMode && !GameModes.AlchemicalRush) || !TomiInfusion.InRun) return; // v2.4.1: Tomix at Iris in a rush
+                if (PactModifiers.SealedTome && GameController.tierCount <= 0 && !Level.isBossRushMode) return; // v2.4.3: Pact, Sealed Tome
                 int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().GetHashCode() ^ (GameController.tierCount * 131 + GameController.stageCount * 17);
                 if (scene == lastScene) return;
                 lastScene = scene;
@@ -1335,7 +1344,9 @@ namespace WolHybridBosses
         int TotalCost(Player p, Player.SkillState sac)
         {
             SkillStoreItem item = ShelfOnly(p, sac);
-            return Cost * (Dual(keep) ? 2 : 1) + (item != null ? ShelfPrice(item) : 0);
+            int cost = Cost * (Dual(keep) ? 2 : 1) * (PactModifiers.ThinPurse ? 2 : 1); // v2.4.3: Pact, Thin Purse
+            if (AlchemyRelics.SaltOfSaturn) cost = Mathf.RoundToInt(cost * 0.6f); // v2.4.3: Salt of Saturn
+            return cost + (item != null ? ShelfPrice(item) : 0);
         }
 
         // v0.9.16: late in a run, infusing an arcana already infused this run adds a second element (dual infusion,
@@ -1355,6 +1366,10 @@ namespace WolHybridBosses
             int total = TotalCost(p, sacrifice);
             int gold = Player.goldWallet != null ? Player.goldWallet.balance : 0;
             if (gold < total || !Player.goldWallet.Withdraw(total)) { Say("Not enough gold: this infusion costs " + total + ", you have " + gold + "."); return; }
+            // v2.4.3: the Retort refunds 40%; Salt of Saturn takes 8% of your max health.
+            if (AlchemyRelics.Retort) try { Player.goldWallet.Deposit(Mathf.RoundToInt(total * 0.4f)); } catch (Exception) { }
+            if (AlchemyRelics.SaltOfSaturn && p != null && p.health != null)
+                try { p.health.CurrentHealthValue = Mathf.Max(1, p.health.CurrentHealthValue - Mathf.Max(1, Mathf.RoundToInt(p.health.healthStat.CurrentValue * 0.08f))); } catch (Exception) { }
             ElementType give = GiveOf(p, sacrifice);
             string keepId = keep.skillID, sacId = sacrifice.skillID;
             bool dual = Dual(keep);

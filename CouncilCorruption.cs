@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -292,13 +292,27 @@ namespace WolHybridBosses
         }
 
         // "FireBoss-Intro", line 0 -> the variant's line (null = keep the original).
+        static readonly HashSet<string> loggedMiss = new HashSet<string>();
+
         internal static string CustomLine(string dialogId, int index)
         {
             if (string.IsNullOrEmpty(dialogId) || index < 0) return null;
             int dash = dialogId.IndexOf('-');
             string who = dash > 0 ? dialogId.Substring(0, dash) : dialogId;
             string[][] set;
-            if (!(Infused.HasValue ? InfusedLines : LinesFor(Variant)).TryGetValue(who, out set)) return null;
+            Dictionary<string, string[][]> table = Infused.HasValue ? InfusedLines : LinesFor(Variant);
+            if (!table.TryGetValue(who, out set))
+            {
+                // v2.4.2: dialog IDs that aren't exactly the member's key (the Lightning twins' own naming): match by the
+                // element stem ("Lightning..." -> "LightningBoss").
+                set = null;
+                foreach (KeyValuePair<string, string[][]> kv in table)
+                {
+                    string stem = kv.Key.Replace("Boss", "");
+                    if (stem.Length > 0 && who.StartsWith(stem, StringComparison.OrdinalIgnoreCase)) { set = kv.Value; break; }
+                }
+                if (set == null) { if (!loggedMiss.Contains(dialogId)) { loggedMiss.Add(dialogId); Plugin.Log.LogInfo("COUNCIL no custom lines for dialog " + dialogId); } return null; }
+            }
             string[] lines = dialogId == victoryId ? set[1] : set[0];
             string line = lines.Length == 0 ? null : lines[Mathf.Min(index, lines.Length - 1)];
             return line != null && Infused.HasValue ? line.Replace("{el}", Infusion.Name(Infused.Value)) : line;
@@ -337,7 +351,12 @@ namespace WolHybridBosses
         internal static StageVariant Forced = StageVariant.None;
         internal static bool ForceOnce;
 
-        internal static void JumpToCouncil()
+        // v2.4.28: plain (no forced variant): to test the Council arcana and Echoes against the real Master.
+        internal static void JumpToCouncilPlain() { JumpToCouncil(false); }
+
+        internal static void JumpToCouncil() { JumpToCouncil(true); }
+
+        internal static void JumpToCouncil(bool changed)
         {
             string scene = Application.loadedLevelName;
             if (GameController.bossLevelNameDict == null || scene == null || !GameController.bossLevelNameDict.ContainsKey(scene))
@@ -345,10 +364,10 @@ namespace WolHybridBosses
                 Plugin.Log.LogWarning("COUNCIL jump: not on a regular stage of a run (scene " + scene + "); start a run first");
                 return;
             }
-            ForceOnce = true;
+            ForceOnce = changed;
             GameController.stageCount = ChaosRun.RegularStages; // as if the tier's stages were done
             string boss = GameController.bossLevelNameDict[scene];
-            Plugin.Log.LogInfo("COUNCIL jump: " + scene + " -> " + boss + " (tier " + GameController.tierCount + ", " + OnceVariant() + " for this fight)");
+            Plugin.Log.LogInfo("COUNCIL jump: " + scene + " -> " + boss + " (tier " + GameController.tierCount + ", " + (changed ? OnceVariant().ToString() : "plain") + " for this fight)");
             GameController.LoadLevel(boss);
         }
 
@@ -580,7 +599,7 @@ namespace WolHybridBosses
             RecolorTree(root, key, atk);
         }
 
-        static void RecolorTree(GameObject root, string key, Attack source)
+        internal static void RecolorTree(GameObject root, string key, Attack source)
         {
             if (root.GetComponentInParent<Boss>() == null) RecolorSprites.Attach(root, key, source);
             foreach (ParticleSystem ps in root.GetComponentsInChildren<ParticleSystem>(true))
@@ -823,6 +842,7 @@ namespace WolHybridBosses
                 // The final room derives from this handler: Sura (and the champions) are not Council members.
                 if (__instance is FinalBossRoomEventHandler) return;
                 if (CouncilSpecials.Claimed == __instance) { CouncilCorruption.ForceOnce = false; CouncilCorruption.End(); return; } // v2.3.18: the Shade / Ouroboros took this room
+                if (PactModifiers.ShadeTouched && !Level.isBossRushMode) __instance.gameObject.AddComponent<PactShadeRoom>().Room = __instance; // v2.4.3: Pact, Shade-touched
                 bool once = CouncilCorruption.ForceOnce;
                 CouncilCorruption.ForceOnce = false;
                 StageVariant v = CouncilCorruption.CouncilVariant(GameController.tierCount);
@@ -848,6 +868,11 @@ namespace WolHybridBosses
                         __instance.gameObject.AddComponent<CouncilCorruptionRunner>().Room = __instance;
                         return;
                     }
+                }
+                if (!Level.isBossRushMode && v == StageVariant.None && PactModifiers.Ascendant) // v2.4.3: Pact, Council Ascendant
+                {
+                    if (UnityEngine.Random.value < 0.5f) v = Variants.RandomVariant();
+                    if (v == StageVariant.None) { CouncilCorruption.BeginInfused(__instance, CouncilCorruption.RandomOtherFor(bossKey)); __instance.gameObject.AddComponent<CouncilCorruptionRunner>().Room = __instance; return; }
                 }
                 if (Level.isBossRushMode || v == StageVariant.None) { CouncilCorruption.End(); return; }
                 CouncilCorruption.Begin(__instance, v);

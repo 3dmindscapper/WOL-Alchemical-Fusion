@@ -74,7 +74,7 @@ namespace WolHybridBosses
                 if (t == null) continue;
                 foreach (string mn in new[] { "OnEnter", "OnExit" })
                 {
-                    MethodInfo m = AccessTools.DeclaredMethod(t, mn);
+                    MethodInfo m = QuietLog.Declared(t, mn);
                     if (m != null) yield return m;
                 }
             }

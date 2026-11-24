@@ -14,6 +14,7 @@ namespace WolHybridBosses
         // (isUltimate), only for a rival's signature arcana cast while its meter is ready (see Signature).
         internal static void CastAll(Enemy caster, ArcanaDef def, Vector2 aim, Vector2? originOverride, bool empowered, bool signature = false)
         {
+            if (def != null) OwnerContext.Ensure(def.SkillID); // v2.4.34: before anything it spawns runs
             int shots = Mathf.Max(1, def.Shots);
             if (empowered && !signature) shots = shots > 1 ? shots * 2 - 1 : (def.Delivery == Delivery.Projectile ? 3 : 1);
             float spread = def.Spread > 0f ? def.Spread : (shots > 1 && def.ShotDelay <= 0f ? 30f : 0f);

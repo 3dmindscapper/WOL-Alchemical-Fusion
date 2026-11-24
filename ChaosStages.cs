@@ -47,7 +47,7 @@ namespace WolHybridBosses
 
         internal static bool IsChaos(int tier, int stage)
         {
-            float chance = Plugin.ChaosStageChance.Value * GameModes.HardScale; // v2.4.1: Hard Work
+            float chance = Plugin.ChaosStageChance.Value * GameModes.HardScale * (PactModifiers.ChaosTide ? 2f : 1f); // v2.4.1: Hard Work (v2.4.3: Pact, Chaos Tide)
             if (chance <= 0f || stage < 0 || tier < 0) return false;
             if (stage >= RegularStages) return false;
             unchecked

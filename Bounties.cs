@@ -125,6 +125,7 @@ namespace WolHybridBosses
                 Grudges.EndRun();
                 Infusion.ClearRunDuals(); // v0.9.18
                 GameModes.ResetRun();       // v2.4.1
+                PactModifiers.ResetRun();   // v2.4.3
                 InfusedStages.JustUnlocked = false;
                 InfusedStages.AnnounceIfNew(); // v2.1.0
                 Rubedo.JustFused = false;

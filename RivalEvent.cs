@@ -49,7 +49,7 @@ namespace WolHybridBosses
                 if (!Plugin.RivalEvents.Value || Level.isBossRushMode) return;
                 // v0.9.17: a rival you beat that wants a rematch: 60% per later stage.
                 if (Grudges.Pending != null && UnityEngine.Random.value < Grudges.OpenChance) { Open(Level.startPosition + new Vector2(4f, 0f), Grudges.Pending.Prefix, true, true, Grudges.Pending); return; }
-                if (UnityEngine.Random.value >= Plugin.RivalEventChance.Value) return;
+                if (UnityEngine.Random.value >= Plugin.RivalEventChance.Value * (PactModifiers.RivalSeason ? 2f : 1f)) return; // v2.4.3: Pact, Rival Season
                 // v0.9.3: in the start room, beside where the player arrives (placed on open floor once the
                 // stage's colliders are registered, in Settle), so it never sits in another room's setup.
                 Open(Level.startPosition + new Vector2(4f, 0f), Rivals.StagePrefixOrRandom(), true, true);
@@ -578,6 +578,7 @@ namespace WolHybridBosses
             int roll = UnityEngine.Random.Range(0, easy + w[1] + hard);
             RivalTier t = roll < easy ? RivalTier.Easy : roll < easy + w[1] ? RivalTier.Medium : RivalTier.Hard;
             if (GameModes.HardWork && t != RivalTier.Hard) t = t == RivalTier.Easy ? RivalTier.Medium : RivalTier.Hard; // v2.4.1: one step up
+            if (PactModifiers.RivalSeason && t != RivalTier.Hard) t = t == RivalTier.Easy ? RivalTier.Medium : RivalTier.Hard; // v2.4.3: Pact, Rival Season
             return t;
         }
 

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
@@ -194,6 +194,10 @@ namespace WolHybridBosses
             Vector3 at = en != null && en.hurtBoxTransform != null ? en.hurtBoxTransform.position : target.transform.position;
             Play(HitFx, key, at, en != null ? en.spriteRenderer : null);
         }
+
+        // v2.4.7: the element's hit accent at a spot (the mod's own arcana use the game's effects for their impacts).
+        internal static void ImpactAt(string key, Vector3 at) { if (key != null) Play(HitFx, key, at, null); }
+        internal static void CastAt(string key, Vector3 at) { if (key != null) Play(CastFx, key, at, null); }
 
         static void Play(Dictionary<string, string> table, string key, Vector3 at, SpriteRenderer over)
         {

@@ -1015,3 +1015,204 @@ Cloning the player GameObject and driving it from script failed:
 - Hard Work: `ChaosStages.IsChaos` chance, `CouncilInfusion` chance, Shade / Ouroboros chances, `Elites` chance and `VersionRoll` shares x`HardScale`; `RivalEvent.RollTier` one step up; `League.PointsFor` +1. Final champion odds untouched (rolled at Hub arrival, before Hard Mode applies).
 - Homunculus reward: `ShadeFight.RandomVersion(null, 20% dual)` + `ShadeFight.DropVersion` (now internal, returns the id). Rebis: one chest (gold on Hard) + `RebisPrize`.
 - Modifiers menu rows: Alchemical Rush, Hard Work. Glossary entries for both.
+
+
+## v2.4.2: bug fixes, coffin blast, version borders
+- `InfusedProjectileRecalcPatch` (Projectile / WindFalcon `UpdateCalculatedDamage` postfix): re-runs `Infusion.ApplyToAttack` on the fresh info (RecolorSprites drops itself when its source's info changes).
+- `BugFixes242.cs`: `ThrownBlobPalettePatch` (BlobSpitState.CreateThrownBlob postfix: shooter's `_Palette` / `_PaletteIndex`, colour reset); `ShufflerVersionPatch` (ShufflerNpc.InitCardShuffle: after `shufflingInProgress` ends, roll a version for cards without one, `SetCardSprite` + `Redescribe`); `CoffinLandingBlastPatch` (CoffinAttackState.Update: isJumping true→false on an `ElementalNeutral` coffin → `EliteBlast.Spawn` radius 1.8 / 2.4, 10 + 5/tier).
+- `CouncilCorruption.CustomLine`: falls back to matching the dialog ID's element stem (logs `COUNCIL no custom lines for dialog X` otherwise).
+- `VersionBorders.cs`: `ColourFor(skillID)`; world / shop cards: `VersionBorderWorld` (GUI/Text Shader silhouette of the frame, x1.12, behind); HUD: `CooldownUI.LateUpdate` postfix outlines each `CooldownEntry.skillIcon`; Tomix's book: `VersionBorders.Book` from the icon's ramp key (Outline + Shadow for dual).
+
+
+## v2.4.3: the Pact, infusion relics, the mod's own arcana
+- **PactModifiers.cs:** `PactMod` (Progress `pact.<id>`), 11 mods, `Level` = heat sum (max 20), `Best` = Progress `pact.best`, raised in `RunCleared` (FinalBossRoomEventHandler.BossOutro prefix). Hooks: Thin Purse (TomiInfusion.TotalCost x2), Sealed Tome (Tomix spawn skipped on tier 0), Chaos Tide (IsChaos x2), Unstable (dual pick random), Elite Swarm (elite chance x2), Rival Season (portal chance x2 + RollTier step), Volatile (`PactVolatile` in VariantAttackPatch's plain path: Neutral enemy infos converted once), Glass (TakeDamage on the player x1.25), Shade-touched (`PactShadeRoom` adds `ShadePools` to the Council boss), Ascendant (CouncilRoomStartPatch: 50% variant else infused), Ouroboros Bound (Pick). Statue page 4 (`LeagueMenu.DrawPact`, Space / Enter / Confirm / Skill3 toggles).
+- **AlchemyRelics.cs:** `AlchemyRelicDef` x5 (Catalyst, Mercury Vial, Retort, Salt of Saturn, Sal Ammoniac), Item subclasses calling `Activate`/`Deactivate` counters; LegendAPI Items + reflected TextManager.ItemInfo (as the Stone); icons = `IconOverride` PNG else a vanilla relic by name words, `Twin` onto a ramp; `Item.IsUnlocked` postfix by Pact level. `Infusion.DamageBonus` is now a property (Catalyst). `IconOverride`: `<dll folder>/icons/<ID>.png`.
+- **AlchemicalArcana.cs:** LegendAPI `Skills.Register(SkillInfo)` with `stateType` = our `Player.SkillState` subclasses (`ctor(FSM, Player)`, base(ID, fsm, player), `hasSignatureVariant`, `SetAnimTimes`), `SkillStatsInfo` (6 levels, cooldown). Hits: `Attack.CirclePrefab` + `SetAttackInfo("Player", "ShootFireball", 1, false)` (vanilla targeting / ownership), then skillID / damage / element / status and `Infusion.ApplyToAttack`. Solve / Coagula / Athanor (Pact 5 / 10 / 18), Azoth's Mirror (`AzothMirror`: copies the player's sprite each frame at 0.65; `Player.SkillState.ExecuteSkill` postfix echoes casts), five `GhostState`s (`CouncilGhost`: the Master prefab's largest sprite with a copy of its material, faded) unlocked by `CouncilGhostUnlockPatch` (BossOutro of a Purified, non-infused Council room → Progress `ghost.<bossID>`). Icons: `AlchemicalArcanaIconPatch` (GetSkillIcon prefix) → override PNG, else DualTwin / Twin of a vanilla icon; ghosts: `AlchemicalIcons.Ghost` (element icon darkened + the Master's sprite palette-mapped, shrunk, pale).
+- Untested in game: LegendAPI's skill module wiring (state construction, cooldown from our stats), the ghost sprites (palette), the Pact page input.
+
+
+## v2.4.4: custom arcana opt-in
+- The user got stuck unable to move at home on 2.4.3; no error in the log. Suspect: LegendAPI skill registration (stats loading during the player's skill load). `Arcana.CustomArcana` (default false) gates `AlchemicalArcana.TryRegister`; `extraStats` now an empty dictionary; `LegendSkillLoadGuard` (finalizers on LegendAPI.Skills LoadSkillData / CatalogToStats / CatalogToDict) logs and swallows errors. Unconfirmed which part caused it.
+- Confirmed by the user: with `Arcana.CustomArcana` off (2.4.4) they can move again, so the LegendAPI skill registration caused it. To fix: turn the option on and read the `ARCANA LegendAPI ... failed` log line from `LegendSkillLoadGuard`.
+
+
+## v2.4.5: HUD border on the slot frame; statue prompt band
+- `VersionBorderHudPatch` now recolours `CooldownEntry.skillBorder` after the game's LateUpdate (half brightness when the game set `notReadyBorderColor`) and removes the 2.4.2 Outline from `skillIcon` (UI Outline redraws the icon offset and tinted: it smeared). Statue prompt: dark band + gold lines, font 17.
+
+
+## v2.4.6: the 2.4.3 freeze fixed; pools; rewards page; drop keys
+- Root cause (very likely): `Player.SkillState` ctor → `SetSkillData` indexes `Player.elementSkillDict[element]`; our non-ghost arcana were Neutral (no key) → exception inside the player's FSM setup → frozen wizard. Now Element = Chaos; `AlchemicalState` field initializer (runs before the base ctor) adds missing element keys; `AlchemicalStateCtorGuard` (finalizer on the base ctor, applied by hand after PatchAll) swallows and logs failures for `Alchemical*` IDs. `Arcana.CustomArcana` default true again (the user's cfg set back to true).
+- `AlchemyRelicUnlockPatch` answers both `Item.IsUnlocked` forms (`LootManager.ResetAvailableItems` builds the run pool with it).
+- Statue page 5 `DrawRewards` (icons via `AlchemyRelics.Icon` / `AlchemicalArcana.Icon`; icon builders no longer cache failures, retries throttled to 2s; relic icon search falls back to `completeItemDict` at home).
+- Test keys Alt+A / Alt+L (`TestKeys.DropAlchemy`).
+
+
+## v2.4.7: Echo icons and names, Mirror teammate, game effects
+- `AlchemicalFx.cs`: `AlchemicalFx.Impact` (Explosion.Prefab recoloured with `CouncilCorruption.RecolorTree` (now internal) + `InfusionAccents.ImpactAt` (new, HitFx table) + small shake ≥ radius 2.2), used by `AlchemicalArcana.Hit`. `FriendlyWizard.Summon` (Azoth's Mirror): Contestant with `targetEnemyGroup`, then the team match's ally setup (targetGroup enemies, currentGroup allies, EnemyOnly, onlyTargetPlayers false), x0.75, player's robe row, Medium HP, removed when time is up. The old sprite-copy clone (`AzothMirror`) is unused. `CouncilArt.Portrait` (ChaosBundle.GetWithSubAssets<Sprite>("Assets/Sprites/UI/Portraits.png"), logs the names, matches by ID / words) and `CouncilArt.FirstName` (prefab Boss.bossDisplayName via Traverse, through GetUIText, first word). `AlchemicalArcanaNamePatch` (TextManager.GetSkillName postfix): "<First>'s Echo". Ghost icons use the portrait; the Mirror's icon is `IntroUI.RobeIcon(robe row)`.
+
+
+## v2.4.8: Echoes summon the Master; distinct looks
+- `CouncilEcho.cs`: the Master's prefab instantiated beside you with `FriendlyCouncil`; `MakeFriendly` (invulnerable, bar destroyed, out of `GameController.enemies`, targetGroup enemies, hurt / floor colliders off, x0.85), ghostly tint each frame; `Pick`: the named attack (DragonLine / AquaBeam / RockThrow / GaleBlast / SkyJavelin) or, as a signature, `attackPatternList[bossUltimateAttackPatternIndex][0]`; `fsm.ChangeState(state, true)`; vanishes 0.4s after leaving that state (8s cap). `CouncilEchoAttackPatch` (SetAttackInfo postfix, Priority.Last) re-owns its attacks (template player info's targetNames / category, entity = player, skillID, damage x0.6); `CouncilEchoNoFriendlyFire` (TakeDamage prefix, Priority.First) blocks its hits on the player. `GhostState.Cast` → `CouncilEcho.Summon`.
+- `AlchemicalArcana.Hit(..., Fx)`: Explosion / Accent / None. Solve: `AlchemicalFx.Portal` (pooled ChaosPortal AnimEffect, RecolorSprites) + ChaosBurst + accent; Coagula: `AlchemicalFx.Pool` (PoisonCircle recoloured) + accents; Athanor: `AlchemicalFx.Burst` (pooled FlameCircleBurstEmitter with a startColor override). Icon bases: UseHammerThrow / UseEarthWard / UseFireWard; the Mirror: `AlchemicalIcons.Overlay` (RobeIcon cropped, corner colour dropped, over a darkened Rubedo UsePhantomKnights card).
+- Unverified: whether each boss's attack state runs outside its room and aims at enemies; boss attacks set through other SetAttackInfo overloads aren't re-owned (they can't hurt the player, but may not hit enemies either).
+
+
+## v2.4.9: Council arcana; Echo targeting fixed
+- Solve / Coagula / Athanor removed from `AlchemicalArcana.All` (classes left unused). Five `AlchemicalCouncil<Master>` arcana (`CouncilCastState` subclasses → `CouncilEcho.Cast`, the Master hidden and glued to you), Pact 4/7/10/14/18, icon = `Card` (vanilla: ShootFireArc, UseAquaBeam, UseThrowBoulder, UseVortexWave, SummonLightningStorm), names "<First>'s <Attack>" (name patch).
+- `CouncilEcho` rewritten: `CouncilAttack` table (normal / signature state substrings: DragonLine/FireBarrage, AquaBeam/WaterBomb, RockThrow/EarthPillar, GaleBlast/WindArrowBall, SkyJavelin/ShockNet; no ultimates). `CouncilEchoSwapPatch`: prefix/finalizer on the boss classes' Update / FixedUpdate / LateUpdate swaps GameController.players / enemies while a `FriendlyCouncil` runs (depth-counted). Re-own by entity OR boss skill category (boss attacks load from its pools under its category; entity isn't the boss). No-friendly-fire by owned set / entity / category. Vanish destroys `AirBossVortex` objects unless a real Wind Master is around.
+
+
+## v2.4.10: Council arcana fixes
+- `AlchemicalState.RefreshUnlock` sets `isUnlocked` / `signatureUnlocked` from the unlock condition (ctor + `SpellBookUI.LoadEleSkillDict` prefix): the books list by those flags. `CouncilEchoNoChainPatch` (Boss.TransitionToNextState prefix) stops friendly Masters chaining; `Run` vanishes as soon as the state changes. `HideBody` disables every sprite not under an Attack / Projectile / ParticleSystem. `CouncilAttack` has separate cast attacks (stationary: FireBarrage/VacuumExplosion, AquaBeam/WaterBomb, EarthPillar/EarthClap, GaleBlast/WindArrowBall, ShockNet/ThunderDrum) and cards; Echo Earth = LeapAttack / EarthPillar. Known open: Sky Javelin (Echo) may move things oddly; Dragon Line can't dash the player (would need a port).
+
+
+## v2.4.11: Dragon Line port; Echoes as summons
+- `CouncilPorts.DragonLine`: player lerp toward `Aim` (10 / 14 units, `Globals.GetLinecastVector` with `ChaosCollisions.layerAllWallAndObst`, invulnerable), `FireWall` wave (`SetSkillData(Player, SummonFireWall)`, spawnTransform = player) and fans of 5 `FireArc` (`Projectile.CreateProjectile(player, FireArc.Prefab...)`, `SetAttackInfo(Player, ShootFireArc)`, skillID ours + infusion, positiveApproach alternating, arcRange 5 ± 0.25i, moveSpeed 12 + 2i, `RecycleProjectile`) — the boss's `CreateFireArcs` recipe. `CouncilFireState.Cast` → port.
+- `CouncilEcho.Echo`: 3 attacks (Normal, Signature, Cast; signature 4-5), cooldown 20s.
+
+
+## v2.4.12: friendly Master fixes
+- `MakeFriendly` sets the boss's `targetGroup` (property and field) to `GameController.enemies` and `currentGroup` to allies (the real cause of targeting the player; the list swap alone can't change the boss's stored reference). `CouncilEchoStateGuard` (FSM.ChangeState prefix): a friendly Master may only enter its `Allowed` states (and Dead); anything else is refused and sets `Done` (reset per attack). `CouncilEchoTimingPatch`: `StdWindupTime` / `StdExitTime` x0.35 for friendly Masters. `CouncilEchoCameraGuard`: camera overrides refused while friendly code runs. `CouncilEchoCollisionGuard` (Attack.CheckCollision, Priority.First): friendly Master attacks never collide with the player (no knockback). `FriendlyCouncil.LateUpdate` hides the body after the animator and glues it to the owner. Dragon Line: `inputVector` direction; arcs launched like `ShootFireArc.FireFireArc` (flyTime 0.75, moveVector, `RefreshFlightTime`), not `RecycleProjectile`.
+
+
+## v2.4.13: friendly Masters non-solid, leftovers
+- `MakeFriendly`: every non-trigger collider (and hurt / floor) off unless under an Attack, rigidbodies kinematic, the Lightning partner too (`Partner` = LightningBoss `lightningGirl`). `Vanish` destroys the partner, `MetalOrb`s and `EarthPillar`s (unless a real Master of that kind is around). `CouncilEchoLeftoversPatch`: `AirBossVortex` destroyed on Start/OnEnable while a friendly Wind Master is out; friendly `EarthPillar` solid colliders off. State guard allows states sharing the allowed attack's name prefix; refusals logged once (`ECHO refused X`).
+
+## v2.4.14: Council Masters stop moving you
+- 2.4.13's non-solid, kinematic bodies let visible Echoes slide through walls (off the map). LightningBoss.SetColliderStatus also turns its colliders back on in ShockNet's OnEnter, and a kinematic body teleported onto the player every frame launched them.
+- Now `FriendlyCouncil.FixedUpdate` calls Physics2D.IgnoreCollision for every pair of (Master + partner) and owner colliders, every step. Only the hidden cast disables its solid colliders and goes kinematic; visible Echoes keep their walls, lose only their hurtboxes, and leave if they get more than 16 units from the owner.
+- The AirBoss's only pull is the AirBossVortex GravityEffector (state AirBossVortex), which the state guard already refuses; the log never showed it being entered. Gale Blast's "vortex" was its chase: `AirBossGaleBlastState.FixedUpdate` runs MoveToTarget(targetPosition, chaseRadius) and only attacks once it arrives. A hidden Master is re-glued every frame, so it never arrived. `Rooted` sets chaseRadius 999 on the current state.
+- `Run` now calls `fsm.ChangeState` inside SwapIn/SwapOut: OnEnter picks target spots (ShockNet GetTrackingPosition and others), and those ran unswapped when called from the coroutine.
+
+## v2.4.15: departing Masters linger
+- GaleBlast (spawned by AirBossGaleBlastState) creates its WindArcherChargedArrows after atkDelay, with SetAttackInfo(GaleBlast.skillCategory = the boss's category). The 2.4.14 leash ("strayed too far") destroyed the Echo first, AnyActive went false, and the arrows were plain boss attacks. A charged arrow that hits holds and spins its target (the "vortex" the user felt), and it hurt them.
+- `Vanish` now retires the Master instead of destroying it at once. `FriendlyCouncil.Retired` is set; the body is hidden; colliders are off; Boss and movement are disabled; it is destroyed after 8s. It stays in `active` until then, so Source / the guards still own its leftovers. The Source range is now 30 units. Visible Echoes get chaseRadius >= 8 (`Rooted(b, false)`), and the leash is now 22 units.
+
+## v2.4.16: no gravity pull on the player while a friendly Wind Master is out
+- A scan of Air/Wind/Gravity/Movement classes for Rigidbody2D velocity, AddForce and MovePosition writes found that only `GravityEffector.FixedUpdate` pulls other bodies. It is used by AirBossVortex (from AirBossVortexState.OnEnter and Player+UseWhirlwind) and GravityVortex. Its OnTriggerEnter2D adds rigidbodies to `rbList`.
+- How the friendly Master's vortex gets past the state guard is still unknown: the log never showed the vortex state or "vortex cleared". `CouncilEchoNoPullPatch` (a FixedUpdate prefix) removes Player rigidbodies from rbList while FriendlyOf<AirBoss> holds and no real AirBoss is present, logging "ECHO gravity pull on you blocked (<root>)" once. The state guard now logs every state a friendly Master enters, once each ("ECHO <master> enters <state>"), so the next log should show the path.
+
+## v2.4.17: Thunder Drum's dash; the Wind Master's detached pieces
+- ThunderDrum's OnEnter calls `LightningBoss.DashToPosition`. That sets dashState.queuedStateName and changes to "Dash"; the Dash state then changes into the queued state (DashToPosition skips the dash when previousStateName contains "Dash"). The guard now allows a state when the entity's `dashState.queuedStateName` is in Allowed, and adds it to `FriendlyCouncil.Transit`, which the Run loop treats as still inside the attack. Don't redirect Dash straight to the queued state: previousStateName wouldn't be Dash, so OnEnter would recurse.
+- AirBoss `airBallAnim` and `readyEffect` (CouncilEcho.PieceFields) follow the boss but aren't hidden with its body. HideBody now disables their sprites, and Vanish deactivates and destroys them.
+
+## v2.4.18: hiding covers every renderer; the drum stays visible
+- `CouncilEcho.HideBody` is now the single hide routine (FriendlyCouncil.LateUpdate calls it too). It disables every Renderer (sprites, particle renderers, trails, lines) and stops every ParticleSystem in the boss and its Pieces, except those under an Attack or Projectile. Before, it only hid SpriteRenderers and skipped any with a ParticleSystem, so the AirBoss's hair and wind showed.
+- Thunder Drum: ThunderDrumState.OnEnter calls `Partner.QueueMode("Drum", ...)`, and ExecuteSkill calls `partner.drumState.HitDrum`; LightningGirl is the drum. `FriendlyCouncil.ShowPartner` (set when a wanted attack contains "Drum") keeps the partner's renderers visible while the cast isn't retired.
+
+## v2.4.19: Sura, more Council arcana, refined unlocks, ghostly Echoes
+- **Sura:** spawned from `Assets/Prefabs/Bosses/FinalBoss.prefab` (listed in BossRoomEventHandler's ctor). Her setup is self-contained: Awake sets bossDisplayName from "enemyName-bossChaos" and chaosMode = true; InitComponents only Finds her own children. CouncilAttack "FinalBoss": Echo FinalBossChaosBeam, FinalBossChaosBall; cast FinalBossChaosWave (sig: Wave, then Ball). BossUltimateState.OnEnter only adds OverdriveBurst. FinalBoss is in the swap patch, and CouncilArt.FirstName returns "Sura". Her FSM also holds the borrowed names (FireBossDragonLine, ...) and her Super* final-form states.
+- **Steps:** CouncilAttack.Cast / CastSig and def CastSteps / SigSteps are comma lists ("IceSword,IceSword"); `CouncilEcho.Cast(master, p, steps, skillID)` runs them in order. CouncilCastState reads its def's steps, so a Master can have several arcana (each needs its own state class, since the ID is set in the ctor). Ice: Cast IceSword. New defs: FireBossFireBarrage, IceBossWaterBomb, EarthBossPoisonBomb, AirBossWindArrows, plus AlchemicalCouncilFinalBoss and AlchemicalGhostFinalBoss. The name patch uses def.SpellName.
+- **Unlocks:** Council = `Beaten(master)` (Progress council.<id>, set by any CouncilCorruption.Room win, or ghost.<id>) && Pact best >= PactLevel. Echo = ghost.<id> && Pact best >= 8. Sura (SuraUnlockPatch on FinalBossRoomEventHandler.BossOutro; only when ChampionPrefix is null and it isn't an Alchemist, Philosopher, Citrinitas or boss rush run): sura.wins and sura.bestpact; Chaos Wave needs Pact 5, her Echo Pact 10. `AlchemicalUnlocks.Announce` shows what newly unlocked. `def.How` feeds the gallery.
+- **Balance:** FriendlyCouncil.Share is 0.5 for a cast and 0.4 for an Echo. Cooldowns: Council 10s, Sura's cast 12s, Echoes 32s, Sura's Echo 40s.
+- **Ghostly:** every body sprite of the boss, its Partner and its Pieces gets colour and _Color (0.72, 0.9, 1) at alpha about 0.46, with a flicker.
+
+## v2.4.20: signature modes, faster casts, Lightning and Sura arcana
+- Repeated-step signatures ("X,X") waited out a second full wind-up. Defs now have CastMode / SigMode, passed through `CouncilEcho.Cast(master, p, steps, id, mode)` -> Run -> `SetMode` (FriendlyCouncil.Mode / Big).
+  - `ReOwn` calls `ScaleUp` when Big > 1. It picks the first parent Projectile / ThrownItem / Wave / IceSword / ShockBurstOrb / ShockBox / LightningChain, else the attack, and adds `SigScaled`, which restores the original scale and removes itself OnDisable because of pools.
+  - CouncilSignatures.cs holds the per-mode hooks:
+    - Blast: a Fireball.PlayImpact postfix adds our big Fire hit.
+    - Split: a WaterBomb.OnLanding postfix plays a ring of splashes.
+    - MegaBomb: Tweak sets the state's maxSpawnCount to 1; ScaleUp multiplies PoisonBomb.attackRadius by Big; a PoisonBomb.OnLanding postfix pulls non-boss enemies within 8.5 by transform steps, clipped by a wall linecast, plus Earth impacts.
+    - Volley: FinalBossChaosWaveState.CreateChaosWave args are recorded, then replayed twice 0.4s apart from an ExecuteSkill postfix (the `replaying` flag).
+    - Orbs: Tweak doubles ShockNetState.orbCount.
+    - Ascend: sets FinalBoss.superAuraObj active and adds it to FriendlyCouncil.Keep, so HideBody skips it.
+- Timing: a hidden cast's wind-up and exit are ×0.15, an Echo's ×0.3.
+- Earth pillars are destroyed at Start while a friendly Earth Master's Allowed has no "Pillar" or "Clap" (`FriendlyAllows<T>`).
+- ShowPartner applies to Drum, Chain, Blender and Shrink casts; the partner is drawn ghostly with `Ghostly(b, partnerOnly)`.
+- New defs: LightningBoss ThunderDrum (18), ShockBlender (19), ShrinkBox (20), ChainSpin (20), and AlchemicalCouncilFinalBossAscension (SuperCluster, SuperSpear; sig adds SuperBeam; Sura at Pact 15). The Lightning main arcana's signature is ShockNet with Orbs; the Echo keeps CouncilAttack.CastSig ThunderDrum.
+
+## v2.4.21: signature hooks at the spawn methods; intro pillars; Sura's monster
+- In 2.4.20, Split, Blast and MegaBomb never triggered: the bombs and fireballs don't go through the ReOwn/ScaleUp path. Hooks now sit on the state spawn methods (CouncilSigHooks.cs):
+  - EarthBossPoisonBombState.ThrowBomb: the prefix skips throws after the first while MegaBomb is on (FriendlyCouncil.Thrown); the postfix marks currentPB.
+  - IceBossWaterBombState.ThrowWaterBombs: the postfix marks wbList and currentWB.
+  - FireBossFireBarrageState.ShootFireball(Fireball): the postfix marks the fireball.
+  - `CouncilEcho.Mark(root, fc)` does the scaling and adds SigScaled. SigScaled.OnDisable fires a Blast or Split that never triggered.
+  - Blast = Explosion.Explode(3) plus 4 smaller explosions, and a radius 3.2 hit.
+- Poison Bomb's "stone pillars" were `EarthBoss.SpawnIntroPillars` (the intro of every Earth prefab we spawn). `CouncilNoIntroPillarsPatch` skips it for friendly Masters.
+- Ice Greatsword: IceSwordState.FixedUpdate lerps the boss from startLocation to targetLocation, and the rotator and sword follow attackOriginTrans. While hidden, Rooted sets both locations to the owner every frame.
+- Sura's monster: FinalBossIntroState.Update spawns a ChaosSwordSummon at her (enabled = false, anim "PowerUpIdle") when superMode; superAuraObj "FinalBossAura" didn't show. Ascend now spawns that ChaosSwordSummon over the owner (colliders off) as FriendlyCouncil.Monster, follows the owner in the Run loop, removes it in Vanish, and logs the aura's renderers ("ECHO Sura's aura ...").
+- A hidden cast no longer shows the Lightning partner. Big < 1 now scales too (Shrink Box cast "Big:0.75"). The Volley replays rotate each wave ±22°. Sura's casts lost the portal.
+
+## v2.4.22: summoned Masters' attacks recognised by real links
+- `Enemy.Awake` sets every enemy's skillCategory to `Enemy.globalEnemySkillCategory`, bosses included. The old `Source` rule (same skillCategory, within 30 units; no distance check when atk was null) matched every enemy attack. As a result, `CouncilEchoNoFriendlyFire` made the player immune to all enemies while any FriendlyCouncil was active, and ReOwn re-owned enemy attacks near the summon.
+- `Source` now matches only:
+  1. info.entity has FriendlyCouncil;
+  2. `CouncilEcho.Current` (the running stack: SwapIn(fc) from the swap patch, Run's ChangeState, the Volley replay, and `CouncilPartnerSwapPatch` on LightningGirl Update/FixedUpdate, via her `partner`);
+  3. a FriendlyTag on the attack's root, added in an Attack.Awake postfix while Current is set and on re-owned roots, removed OnDisable because of pools; or the attack sits under the summon or its partner;
+  4. Projectile.parentEntity / parentObject is the summon or its partner.
+- ChaosInst is a generic method, which is why tagging happens at Attack.Awake.
+
+## v2.4.23: no work inside callbacks
+- 2.4.22 crashed (Windows APPCRASH c0000005, faulting module "unknown", nothing in the BepInEx log) right after the Fire Barrage signature's big explosion showed. That explosion ran Explosion instantiation plus AlchemicalArcana.Hit (Instantiate and EnableForOneFrame) inside Fireball.PlayImpact (a hit callback) and SigScaled.OnDisable (deactivation).
+- All signature effects now go through `CouncilSignatures.Later(owner, mode, id, at)`, a coroutine on the Player that waits one frame. MegaBomb also waits a frame first. SigScaled.OnDisable fires only when gameObject.scene.isLoaded.
+- Rule: never Instantiate, query physics or enable attacks from OnDisable, OnTrigger* or impact callbacks; defer to the next frame.
+- Windows' event log (Application, id 1000/1001) is where a hard crash shows when BepInEx logs nothing.
+
+## v2.4.24: removed the Attack.Awake and LightningGirl patches
+- 2.4.22 and 2.4.23 crashed twice with the same fault (c0000005 at an address ending 0x19a8, module "unknown") in a FireBoss summon's first frames: the bar name was showing, and no "performs" line was logged. The 2.4.23 deferral didn't help. New code in those frames: the CouncilTagOnCreatePatch Attack.Awake postfix, which AddComponent'ed FriendlyTag during instantiation (FireBoss intro effects run while Current is set), and CouncilPartnerSwapPatch on LightningGirl.Update (16 bytes of IL). Both are removed.
+- Tagging now happens in the spawn hooks (ThrowBomb, ThrowWaterBombs, ShootFireball) on every cast. Partner attacks are linked only by being under her or naming her as projectile parent.
+- `Breadcrumb.Note` (test mode only) logs "ECHO step:" lines through the summon's first frames and flushes the BepInEx DiskLogListener writer by reflection.
+- Avoid patching Unity message methods that run during Instantiate, and tiny methods.
+
+## v2.4.25: no patches on boss state spawn methods
+- The 2.4.24 breadcrumbs got through "intro over", then the game crashed (same fault offset ...19a8) as FireBossFireBarrage started. The 2.4.21 patches (FireBossFireBarrageState.ShootFireball, EarthBossPoisonBombState.ThrowBomb, IceBossWaterBombState.ThrowWaterBombs, EarthBoss.SpawnIntroPillars) are all removed.
+- `CouncilSpawnWatch.Tick(b, fc)` runs from the Run loop every frame. It reads the current state's fbList / currentFB, wbList / currentWB and currentPB, then tags live objects with FriendlyTag and calls Mark for Blast / Split. MegaBomb keeps the first PB (FriendlyCouncil.FirstBomb) and destroys any other.
+- Intro pillars: `FriendlyAllows` no longer treats "Allowed empty" as allowed, so EarthPillar.Start clears them.
+- Breadcrumbs now also log "starting / started <state>" and "attack frame 1-3".
+- The 2.4.20 patches (Fireball.PlayImpact, WaterBomb / PoisonBomb.OnLanding, ChaosWave CreateChaosWave / ExecuteSkill) ran in tests without crashing.
+
+## v2.4.26: the real crash cause (AddComponent inside SetAttackInfo)
+- The 2.4.25 breadcrumbs stopped at "FireBoss starting FireBossFireBarrage", i.e. inside fsm.ChangeState -> OnEnter, which builds the fireballs and calls SetAttackInfo -> our ReOwn postfix. Since 2.4.22, ReOwn AddComponent'ed FriendlyTag (plus SigScaled through ScaleUp) right there, while the attack was mid-instantiation. That was the crash (c0000005, module unknown, offset ...19a8) in every version from 2.4.22 to 2.4.25. The intro crashes had the same path through intro effects.
+- ReOwn now only queues (`pendingMarks`), and `CouncilEcho.DrainMarks()` adds the components once per frame from FriendlyCouncil.Update / LateUpdate. The Attack.Awake, LightningGirl and spawn-method patches removed in 2.4.24 and 2.4.25 stay removed.
+- Rule: never AddComponent (or Instantiate) inside SetAttackInfo / Awake / spawn hooks; queue it for the next frame.
+
+## v2.4.27: ROOT CAUSE of the 2.4.22-2.4.26 crashes (the theories in the v2.4.23-v2.4.26 notes were wrong)
+- `CouncilEcho.Template()` lazily builds a player attack (Attack.CirclePrefab + SetAttackInfo("Player", "ShootFireball")). That SetAttackInfo runs the CouncilEchoAttackPatch postfix -> ReOwn -> Source. Since 2.4.22, Source returns `Current` for any attack set up inside friendly code, so ReOwn called Template() again before `template` was assigned: infinite recursion -> stack overflow, which Windows reports as c0000005 in module "unknown". It hit the first Council cast of each session, at the first SetAttackInfo inside the Master's code: intro effects (2.4.22-2.4.23), then the attack's OnEnter (2.4.24-2.4.26).
+- Fix: Template has a `building` guard; `Prewarm()` builds it at the start of Run, outside friendly code; ReOwn returns when reentrant (`reowning`), while building, or when info.skillCategory starts with "Player".
+- Lesson: a Harmony postfix that can trigger its own patched method needs a reentrancy guard. "Access violation, module unknown, same offset every time, no managed exception logged" in Mono = suspect a stack overflow first.
+
+## v2.4.28: created-object table; Sura's monster is her body; Alt+K
+- Council arcana hurt the player in 2.4.27: attacks set up later by objects the Master spawned (outside its code, so `Current` was null) had no link once the Attack.Awake tag was gone. `CouncilCreatedPatch` (Attack.Awake postfix) now only records `created[instanceId]` for the attack and its root while Current is set (no AddComponent), and Source checks it. `CouncilEchoNoFriendlyFire` logs any unrecognised hit on the player while AnyActive ("ECHO you were hit while a Master was out: skillID (category, from entity)"). Enemy.globalEnemySkillCategory = "EnemyScaled".
+- Sura's chaos monster: the FinalBoss chaos states only spawn ChaosWave / ChaosBeamOrb / ChaosCoilOrb / ChaosBall and play BeamWindup / PillarWindup / CoilWindup / BallWindup / OrbWindup on the body, so the monster is in her body animations. Ascension now uses "Ascend" -> `FriendlyCouncil.ShowBody`: HideBody skips, the body follows the owner at BodyOffset (0, 1.1) and is drawn Ghostly. Its steps are ChaosBeam, ChaosWave (sig: ChaosBall, Beam, Wave). Ascend() (aura plus ChaosSwordSummon) is no longer called.
+- Alt+K is `CouncilCorruption.JumpToCouncilPlain()` (JumpToCouncil(false): ForceOnce off).
+
+## v2.4.29: Sura's chaos spirit = ChaosBarrier; attacks matched by skill-ID prefix
+- The user's reference art (a giant hooded chaos figure with hoodless Sura inside) is `ChaosBarrier`, spawned by FinalBossChaosShieldState (body anim "ShieldHoodless"). Ascend now calls `Barrier(b, fc)`: hidden Sura's health.CurrentShieldValue = 99999, ChaosInst ChaosBarrier at the owner, `Initialize(owner.transform, sura.health, sura)` (it follows followTrans in LateUpdate and breaks when the health is null or the shield hits 0), colliders off, stored in FriendlyCouncil.Monster. Vanish calls its private BreakShield (the Break anim) and destroys it after 1.5s. ShowBody is no longer set.
+- `Source` rule 5, `ByName`: an info.skillID that starts with an active friendly's Master ("FinalBoss", "FireBoss", ...) is that friendly's, unless a real Boss of that type, or any real FinalBoss, exists; then the nearer one wins (real bosses cached per frame). The 2.4.28 log showed FinalBossChaosBall / FinalBossChaosWave hits from entity "nobody".
+
+## v2.4.30: spirit collision, Echo cooldown 15s, damage numbers, ghost look
+- The ChaosBarrier (FriendlyCouncil.Monster) dragged the player down because its animation re-enables its collider. FriendlyCouncil.FixedUpdate now IgnoreCollisions it against the owner's colliders every step, disables it, and makes its rigidbodies kinematic.
+- Re-owned infos copy the template's showDamageNumber / showDamageEffect: boss attack data hides numbers, so Echo hits on the real Master looked like nothing. NoFriendlyFire logs an owned info's first hit per skill and boss type on a non-friendly Boss ("ECHO <skill> hit <Boss> for N").
+- The 2.4.29 hits the player logged during the Alt+K Lightning fight (LightningBossTeleStrike, ShockNet, SkyJavelin, ThunderDrum, ShockStatus) were the real boss's; ByName correctly left them hostile.
+- Ghostly: alpha about 0.74 with ±0.08 flicker, tint (0.78, 0.92, 1); _OutlineColor and _OutlineColor2 cleared, _OutlineSize 0. Echo cooldowns are 15s (Sura's too).
+
+## v2.4.31: camera follows GameController.bosses; faster Echoes
+- `GameController.GetPlayerPositionAverage` (which CameraController.Update follows) averages activePlayers plus every GameObject in `GameController.bosses`. A summoned Master was in it: that's the camera drag (Zeal now, Shu earlier). No boss code calls the camera except the room intros. MakeFriendly removes it from `bosses`, and FriendlyCouncil.Update keeps it out.
+- Echo pace:
+  - `Close(b, p)` blinks the Echo to 3 units from the nearest enemy within 16 of the owner when it's more than 5 away, before each attack.
+  - chaseRadius is 999 for both modes.
+  - The timing factor is 0.15 for both modes.
+  - anim.speed is 1.3 when it's 1.
+  - The per-attack cap is 3.2s (casts keep 6s).
+
+## v2.4.32: unlock audit and tidy
+- The unlock paths were verified in code:
+  - BossRoomEventHandler.bossID values are "IceBoss", "FireBoss", "EarthBoss", "AirBoss", "LightningBoss" (ctor); they match the Masters.
+  - CouncilCorruption.Room is set by Begin / BeginInfused for every changed fight and cleared only by End(): the room's OnDestroy, unchanged fights at Start, a Shade / Ouroboros claim (those don't count), or the Shift+F12 test toggle. So it's still set when the BossOutro prefix runs (when the coroutine is created).
+  - Sura: FinalBossRoomEventHandler declares its own BossOutro (patched separately).
+  - In test mode Progress.Save is skipped, so nothing earned with hotkeys on persists.
+- RefreshUnlock sets isUnlocked / signatureUnlocked false again when the condition fails, but only outside test mode.
+- Removed SolveState / CoagulaState / AthanorState, the GhostState Pattern methods and CouncilEcho.Ascend. The glossary has updated Pact and Council arcana entries and a new Echoes entry.
+
+## v2.4.33: QuietLog
+- `Plugin.Log` is now a `QuietLog` (QuietLog.cs) wrapping BepInEx's ManualLogSource, with the same method names. LogInfo / LogDebug write only when `QuietLog.Verbose` (config `Debug.VerboseLog`, default false, or Plugin.TestMode). LogWarning / LogError / LogMessage always write; the "loaded" line uses LogMessage. Breadcrumbs are test-mode only.
+- `QuietLog.Declared(t, name)` replaces AccessTools.DeclaredMethod in TargetMethods / lookups (no HarmonyX "could not find method" warnings; about 40 per launch came from the swap patch's Update / FixedUpdate / LateUpdate lookups).
+- When diagnosing a user's bug, ask them to turn on Debug.VerboseLog (or Hotkeys).
+
+## v2.4.34: ownership patches gradual / on demand
+- OwnerContext.PatchPrefabClasses used to Harmony-patch ~571 methods (Unity callbacks and coroutine MoveNexts of every catalog prefab class) synchronously: ~20.9s on the main thread at startup, about 36ms each (HarmonyX on old Mono).
+  - It now only queues them: classes from rows that aren't Excluded and have a prefab (the same filter as EnsureBuilt), with Shared (Projectile / Wave / ThrownItem) first and patched immediately.
+  - `OwnerContext.Gradually()` (started by Plugin) patches one method per frame while !TomiInfusion.InRun and waits 1s per loop during runs.
+  - `OwnerContext.Ensure(skillID)` patches a skill's classes synchronously (classesBySkill); it's called from EnemyArcana.Give (after GetPrefab) and ArcanaCaster.CastAll.
+- Pre returns at once when `ArcanaOwned.Live == 0` and the stack is empty. Live is counted by ArcanaOwned Awake / OnDestroy. The patched shared bases run Pre on every projectile, the player's included.

@@ -388,6 +388,7 @@ Turning the hotkeys on also turns on **test mode**: nothing is saved this sessio
 |---|---|
 | Ctrl+F5 | The next special mini-boss (cycles all twelve) |
 | Alt+H | The Homunculus |
+| Alt+K | This tier's Council fight, plain (from a stage of a run): test the Council arcana and Echoes against the real Master |
 | F8 | The next giant (ends with the Giant Cyclops) |
 | F10 | Re-roll the nearest giant's element |
 | Ctrl+F7 | Make the nearest enemy an elite (traits in turn) |
@@ -405,6 +406,8 @@ Turning the hotkeys on also turns on **test mode**: nothing is saved this sessio
 | Key | What it does |
 |---|---|
 | Alt+0 | Pure pack: every equipped arcana Pure (signature too) |
+| Alt+A | Drop every new arcana (the Council arcana, Sura's, Azoth's Mirror, the Echoes) around you |
+| Alt+L | Drop every infusion relic around you |
 | Alt+8 | Dual signature pack: a dual arcana of each element whose signature you own, as cards around you, with the meter full |
 | Alt+9 | Fill the signature meter |
 | Alt+F8 | Infusion pack: a random version unlocked for each equipped arcana, then Nocturne's shuffle |

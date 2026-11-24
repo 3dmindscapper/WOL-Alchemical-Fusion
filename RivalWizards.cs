@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Text;
@@ -581,7 +581,7 @@ namespace WolHybridBosses
             foreach (string n in ContestantSpellStates.Names)
             {
                 Type t = AccessTools.TypeByName(n);
-                System.Reflection.MethodInfo m = t == null ? null : AccessTools.DeclaredMethod(t, "OnEnter");
+                System.Reflection.MethodInfo m = t == null ? null : QuietLog.Declared(t, "OnEnter");
                 if (m != null) yield return m;
             }
         }
@@ -610,7 +610,7 @@ namespace WolHybridBosses
                 if (t == null) continue;
                 foreach (string mn in new[] { "OnEnter", "Update" })
                 {
-                    System.Reflection.MethodInfo m = AccessTools.DeclaredMethod(t, mn);
+                    System.Reflection.MethodInfo m = QuietLog.Declared(t, mn);
                     if (m != null) yield return m;
                 }
             }

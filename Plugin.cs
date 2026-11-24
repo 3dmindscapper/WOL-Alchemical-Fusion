@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -15,14 +15,15 @@ namespace WolHybridBosses
     [BepInDependency(MantleRobe.LegendApiGuid, BepInDependency.DependencyFlags.HardDependency)] // v1.1.1: required (the White Mantle robe, later content)
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.4.1";
-        internal static ManualLogSource Log;
+        public const string Version = "2.4.34";
+        internal static QuietLog Log; // v2.4.34: routine notes only with Debug.VerboseLog (or test mode)
 
         internal static ConfigEntry<bool> ElementalGiants;
         internal static ConfigEntry<float> ElementalGiantChance;
         internal static ConfigEntry<bool> MatchStageElement;
         internal static ConfigEntry<bool> IgnoreSkillDifficulty;
         internal static ConfigEntry<bool> DebugKeys;
+        internal static ConfigEntry<bool> VerboseLog; // v2.4.34
 
         // v1.1.1: with the test hotkeys on, nothing the mod unlocks is saved (infusion unlocks, league, Alchemist wins,
         // the White Mantle): it all lives in memory until the game closes. Latched: once on, it stays on this session,
@@ -64,12 +65,14 @@ namespace WolHybridBosses
         internal static ConfigEntry<bool> ChampionPhases;
         internal static ConfigEntry<float> ArchonRivalChance, RebisChance, ShadeChance, OuroborosChance, CitrinitasChance, RushMinibossChance;
         internal static ConfigEntry<bool> AlchemicalRush, HardWork; // v2.4.1: the game modes
+        internal static ConfigEntry<bool> CoffinLandingBlast, VersionBorders; // v2.4.2
+        internal static ConfigEntry<bool> CustomArcana; // v2.4.4
         internal static ConfigEntry<bool> CorruptedCouncil;
         internal static ConfigEntry<bool> GiantBossBars;
 
         void Awake()
         {
-            Log = Logger;
+            Log = new QuietLog(Logger);
             ElementalGiants = Config.Bind("ElementalGiants", "Enabled", true,
                 "Giant (Super*) enemies can spawn with an element, its palette and that element's enemy skills.");
             MatchStageElement = Config.Bind("ElementalGiants", "MatchStageElement", true,
@@ -153,6 +156,9 @@ namespace WolHybridBosses
             RebisChance = Config.Bind("RivalWizards", "RebisChance", 0.08f, "v2.3.16: chance that a Medium or Hard rival portal holds the Rebis (two bonded rivals of opposite elements: hit one and the other heals, unless you hit both close together) instead of a duel.");
             ShadeChance = Config.Bind("Council", "ShadeChance", 0.15f, "v2.3.18: once any Pure version is unlocked, chance that a Council fight (with no variant member) has the Shade in the member's place: a half-transparent wizard whose poison pools drain your infusions.");
             OuroborosChance = Config.Bind("Council", "OuroborosChance", 0.25f, "v2.3.18: once the elements are free, chance that the third section's Council fight is Ouroboros: the members one after another, the last two together trading elements.");
+            CustomArcana = Config.Bind("Arcana", "CustomArcana", true, "v2.4.4: register the mod's own arcana (Solve, Coagula, Athanor, Azoth's Mirror, the Council Echoes) through LegendAPI. v2.4.6: on again (the cause of 2.4.3's frozen wizard is fixed and guarded); turn off if it ever misbehaves (restart the game).");
+            CoffinLandingBlast = Config.Bind("Enemies", "CoffinLandingBlast", true, "v2.4.2: elemental Coffin Knights land their jump attack with a small burst of their element.");
+            VersionBorders = Config.Bind("Infusion", "VersionBorders", true, "v2.4.2: fused, dual and Pure arcana get a border on their cards and HUD slots (element colour; both colours for dual; white for Pure).");
             AlchemicalRush = Config.Bind("GameModes", "AlchemicalRush", true, "v2.4.1: Boss Rush (Sir Goodspeed) uses the mod: special mini-bosses on the mini-boss floors, variant / infused / Shade Masters, Ouroboros on the last Council floor (once the elements are free), Tomix at the shop, League points for clearing it.");
             RushMinibossChance = Config.Bind("GameModes", "RushMinibossChance", 0.6f, "v2.4.1: in an Alchemical Rush, chance that a mini-boss floor holds a special mini-boss (each one before any repeats).");
             HardWork = Config.Bind("GameModes", "HardWork", true, "v2.4.1: Hard Mode (Mah-Linda) leans on the mod too: rival difficulty one step up, elites, variant stages, infused Masters, the Shade and Ouroboros x1.5; fused / dual / Pure drop chances x1.5 and +1 League point per rival win.");
@@ -177,6 +183,8 @@ namespace WolHybridBosses
                 "Palette row for Chaos giants. -1 = find the purple row automatically from each giant's palette texture (purple tint when it has none). Set a number (F6 cycles rows on the nearest enemy) to force one.");
             DebugKeys = Config.Bind("Debug", "Hotkeys", false,
                 "Test hotkeys (F5-F12 with Ctrl / Shift / Alt; the full list is in the README). Off for normal play.");
+            VerboseLog = Config.Bind("Debug", "VerboseLog", false,
+                "Write the mod's routine notes to the log (for bug reports). Off keeps the log light; warnings and errors are always written, and test mode (Hotkeys) logs everything.");
 
             Log.LogInfo("WOL Alchemical Fusion " + Version + " starting; patches wait for the game's asset bundles.");
             TestKeys.AllRobes = DebugKeys.Value; // v2.3.9: with the test hotkeys on, every mod robe starts unlocked (Alt+R toggles)
@@ -185,6 +193,8 @@ namespace WolHybridBosses
             GrandmasterRobe.TryRegister(); // v1.1.1: the league's top rank
             PhilosophersRobe.TryRegister(); // v2.2.0: Rubedo's final reward
             PhilosophersStone.TryRegister(); // v2.3.0: the Philosopher's reward (a relic)
+            AlchemyRelics.TryRegister();     // v2.4.3: the infusion relics (Pact unlocks)
+            if (CustomArcana.Value) AlchemicalArcana.TryRegister();  // v2.4.3: the mod's own arcana (LegendAPI skills); v2.4.4: opt-in
             StartCoroutine(PatchWhenGameReady());
         }
 
@@ -208,14 +218,16 @@ namespace WolHybridBosses
             Harmony harmony = new Harmony("osi.wol.hybridbosses");
             try { harmony.PatchAll(typeof(Plugin).Assembly); }
             catch (Exception ex) { Log.LogError("Patching failed: " + ex); }
+            AlchemicalStateCtorGuard.Apply(harmony); // v2.4.6: on its own
             try
             {
                 ArcanaCatalog.DiscoverModded();               // other mods' arcana (LegendAPI skills, WoL Arcanos...)
-                OwnerContext.PatchPrefabClasses(harmony);     // ownership on every arcana prefab class
+                OwnerContext.PatchPrefabClasses(harmony);     // ownership on arcana prefab classes (v2.4.34: queued, see below)
+                StartCoroutine(OwnerContext.Gradually());     // v2.4.34: one method per frame at home, instead of a ~20s freeze
                 ChaosStageRunner.Ensure();                    // chaos stage variants
             }
             catch (Exception ex) { Log.LogError("ARCANA setup failed: " + ex); }
-            Log.LogInfo("WOL Alchemical Fusion " + Version + " loaded (patched " + Mathf.RoundToInt(waited * 1000f) + " ms after start, once the bundles were in). Elemental giants "
+            Log.LogMessage("WOL Alchemical Fusion " + Version + " loaded (patched " + Mathf.RoundToInt(waited * 1000f) + " ms after start, once the bundles were in). Elemental giants "
                 + (ElementalGiants.Value ? "on" : "off") + ", chance " + ElementalGiantChance.Value);
         }
 
@@ -713,7 +725,7 @@ namespace WolHybridBosses
 
     internal static class Debug
     {
-        static ManualLogSource Log { get { return Plugin.Log; } }
+        static QuietLog Log { get { return Plugin.Log; } }
 
         static Player GetPlayer() { return UnityEngine.Object.FindObjectOfType<Player>(); }
 

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 
@@ -89,6 +89,21 @@ namespace WolHybridBosses
             if (Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.A) || Pad(dev, "Skill1")) h = -1;
             if (Input.GetKeyDown(KeyCode.RightArrow) || Input.GetKeyDown(KeyCode.D) || Pad(dev, "Skill2")) h = 1;
             if (h != 0) { page = (page + h + Pages) % Pages; scroll = 0; }
+            if (page == 3) // v2.4.3: the Pact: Up / Down choose a modifier, Space / Enter / Confirm toggle it
+            {
+                int pv = MenuInput.Vertical(dev, "league");
+                if (Input.GetKeyDown(KeyCode.UpArrow) || Input.GetKeyDown(KeyCode.W)) pv = -1;
+                if (Input.GetKeyDown(KeyCode.DownArrow) || Input.GetKeyDown(KeyCode.S)) pv = 1;
+                pactCursor = Mathf.Clamp(pactCursor + pv, 0, PactModifiers.All.Length - 1);
+                if (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.Return) || Pad(dev, "Confirm") || Pad(dev, "Skill3"))
+                {
+                    PactMod m = PactModifiers.All[pactCursor];
+                    m.On = !m.On;
+                    Plugin.Log.LogInfo("PACT " + m.Name + " " + (m.On ? "on" : "off") + " (level " + PactModifiers.Level + ")");
+                }
+                return;
+            }
+            if (page == 4) return; // v2.4.6: the rewards gallery doesn't scroll
             if (page >= 1) // v2.3.1: the glossary and the Chronicle scroll
             {
                 int v = MenuInput.Vertical(dev, "league");
@@ -98,8 +113,8 @@ namespace WolHybridBosses
             }
         }
 
-        static int page, scroll;
-        const int Pages = 3; // the league, the glossary, the Chronicle (v2.3.1)
+        static int page, scroll, pactCursor;
+        const int Pages = 5; // the league, the glossary, the Chronicle (v2.3.1), the Pact (v2.4.3), its rewards (v2.4.6)
 
         // v2.3.1: the Chronicle: the mod's lore (LORE.md), entry by entry, each written once you reach its part of the story.
         static List<KeyValuePair<string, string>> chronicle;
@@ -166,6 +181,11 @@ namespace WolHybridBosses
                 Entry("Ouroboros", "Once the elements are free, the third section's Council fight is sometimes the whole Council as one serpent: the members one after another, each coiling away at the end of its share, then the last two together, trading elements every few seconds. A gold chest on top of the Master's."),
                 Entry("Alchemical Rush", "Boss Rush (Sir Goodspeed) with the mod: special mini-bosses on the mini-boss floors (each one before any repeats), Masters that can be variant, infused or the Shade, Ouroboros on the last Council floor once the elements are free, Tomix at the shop, and +5 League points for clearing it. Toggle in the modifiers menu."),
                 Entry("Hard Work", "Hard Mode (Mah-Linda) with the mod: rivals one difficulty step up; elites, Chaos stages, infused Masters, the Shade and Ouroboros 1.5x as likely; fused, dual and Pure drops 1.5x as likely and +1 League point per rival win. Toggle in the modifiers menu."),
+                Entry("The Alchemist's Pact", "The statue's fourth page: run modifiers you toggle (each adds heat). Finish a run to raise your best Pact level; your best unlocks the infusion relics, and (with a win over their Master) the Council arcana. At Pact 0 runs are untouched."),
+                Entry("Infusion relics", "Catalyst (infusion bonus +20%), Mercury Vial (every third dual cast carries both statuses), Retort (Tomix refunds 40%), Salt of Saturn (Tomix 40% cheaper, costs health), Sal Ammoniac (Pure attunements count double). Unlocked by the Pact."),
+                Entry("Council arcana", "Cast a Council Master's own attacks from you; your signature changes them (bigger, a blast, a split...). Each unlocks by beating that Master in a changed Council fight (corrupted, radiant, prismatic, infused or purified) and reaching its best Pact level; Sura's by beating Sura herself (Chaos Wave at Pact 5, Chaos Ascension at Pact 15). The statue's rewards page shows each condition. Real arcana: they drop, sell and infuse like any other."),
+                Entry("Echoes", "A Council Master's ghost fights beside you for a while with its own attacks (15s cooldown). Beat the Master in its Purified form with a best Pact of 8; Sura's Echo for beating her at Pact 10. Azoth's Mirror (beat Azoth): a small wizard of you fights beside you."),
+                Entry("Version borders", "Fused, dual and Pure arcana have a border in their colours on cards, shop cards, the HUD and Tomix's book."),
                 Entry("Chaos stages", "Some stages turn Chaos: purple tiles, Chaos enemies and giants, better rewards, and that section's Council member corrupted."),
                 Entry("Final champions", "The final room sometimes holds a primordial Archon, the Chaos Sovereign or the Primordial Alchemist instead of Sura, with its own entrance, second phase and ending."),
                 InfusedStages.Unlocked
@@ -208,6 +228,78 @@ namespace WolHybridBosses
             GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), (scroll + 1) + " / " + g.Count + "  ·  Up / Down: scroll  ·  Left / Right: pages  ·  Interact / Esc: close", small, dim);
         }
 
+        // v2.4.3: the Alchemist's Pact: modifiers with their heat, the level, the best cleared and the next unlock.
+        static void DrawPact()
+        {
+            Rect box = Panel(Mathf.Min(560f, Screen.height - 40f));
+            Color text = new Color(0.9f, 0.88f, 0.84f), dim = new Color(0.62f, 0.6f, 0.58f), head = new Color(1f, 0.82f, 0.45f), on = new Color(1f, 0.7f, 0.35f);
+            GameFont.Shadowed(new Rect(box.x, box.y + 10f, box.width, 30f), "The Alchemist's Pact", titleStyle, new Color(1f, 0.9f, 0.6f));
+            float y = box.y + 44f;
+            GameFont.Shadowed(new Rect(box.x + 30f, y, box.width - 60f, 22f), "Pact level " + PactModifiers.Level + " / " + PactModifiers.MaxLevel + "  ·  best cleared " + PactModifiers.Best + "  ·  " + PactModifiers.NextUnlock(), rowStyle, head);
+            y += 28f;
+            if (wrap == null || wrap.font != rowStyle.font) wrap = new GUIStyle(rowStyle) { wordWrap = true, fontSize = 14, alignment = TextAnchor.UpperLeft, richText = true };
+            for (int i = 0; i < PactModifiers.All.Length; i++)
+            {
+                PactMod m = PactModifiers.All[i];
+                bool sel = i == pactCursor;
+                string mark = m.On ? "[x] " : "[ ] ";
+                Color c = m.On ? on : sel ? text : dim;
+                Rect r = new Rect(box.x + 30f, y, box.width - 60f, 20f);
+                GameFont.Shadowed(r, (sel ? "> " : "  ") + mark + m.Name + "  (+" + m.Heat + ")", rowStyle, c);
+                y += 20f;
+                if (sel)
+                {
+                    float bh = wrap.CalcHeight(new GUIContent(m.Desc), box.width - 90f);
+                    GameFont.Shadowed(new Rect(box.x + 60f, y, box.width - 90f, bh), m.Desc, wrap, text);
+                    y += bh + 4f;
+                }
+            }
+            y += 6f;
+            List<string> unlocks = new List<string>();
+            foreach (AlchemyRelicDef d in AlchemyRelics.All) unlocks.Add((AlchemyRelics.Unlocked(d) ? "<color=#ffd27a>" : "<color=#8a8680>") + d.Name + " (" + d.PactLevel + ")</color>");
+            foreach (AlchemicalArcanaDef a in AlchemicalArcana.All) if (a.PactLevel > 0) unlocks.Add((AlchemicalArcana.Unlocked(a) ? "<color=#ffd27a>" : "<color=#8a8680>") + a.Name + " (" + a.PactLevel + ")</color>");
+            string ul = "Unlocks by best Pact cleared: " + string.Join(", ", unlocks.ToArray());
+            float uh = wrap.CalcHeight(new GUIContent(ul), box.width - 60f);
+            if (y + uh < box.yMax - 36f) GameFont.Shadowed(new Rect(box.x + 30f, y, box.width - 60f, uh), ul, wrap, text);
+            GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), "Up / Down: choose  ·  Space / Enter / Confirm: toggle  ·  finish a run to raise your best  ·  Left / Right: pages", small, dim);
+        }
+
+        // v2.4.6: the Pact's rewards (and the reward arcana), each with its art, its name and how it unlocks; greyed until then.
+        static void DrawRewards()
+        {
+            Rect box = Panel(Mathf.Min(580f, Screen.height - 40f));
+            Color text = new Color(0.9f, 0.88f, 0.84f), dim = new Color(0.55f, 0.53f, 0.5f), head = new Color(1f, 0.82f, 0.45f);
+            GameFont.Shadowed(new Rect(box.x, box.y + 10f, box.width, 30f), "Relics and Arcana", titleStyle, new Color(1f, 0.9f, 0.6f));
+            List<KeyValuePair<Sprite, string[]>> cells = new List<KeyValuePair<Sprite, string[]>>();
+            List<bool> open = new List<bool>();
+            foreach (AlchemyRelicDef d in AlchemyRelics.All)
+            {
+                Sprite s = null; try { s = AlchemyRelics.Icon(d); } catch (Exception) { }
+                cells.Add(new KeyValuePair<Sprite, string[]>(s, new[] { d.Name + "  (relic)", "Best Pact " + d.PactLevel }));
+                open.Add(AlchemyRelics.Unlocked(d));
+            }
+            foreach (AlchemicalArcanaDef a in AlchemicalArcana.All)
+            {
+                Sprite s = null; try { s = AlchemicalArcana.Icon(a); } catch (Exception) { }
+                string how = a.How ?? (a.PactLevel > 0 ? "Best Pact " + a.PactLevel : "Beat Azoth"); // v2.4.19: each arcana says how it unlocks
+                string shown = a.Name; try { string n = TextManager.GetSkillName(a.ID); if (!string.IsNullOrEmpty(n)) shown = n; } catch (Exception) { } // v2.4.9: the arcana's own name
+                cells.Add(new KeyValuePair<Sprite, string[]>(s, new[] { shown, how }));
+                open.Add(AlchemicalArcana.Unlocked(a));
+            }
+            float y0 = box.y + 46f, colW = (box.width - 60f) / 2f, rowH = Mathf.Min(66f, (box.height - 90f) / Mathf.Ceil(cells.Count / 2f));
+            if (wrap == null || wrap.font != rowStyle.font) wrap = new GUIStyle(rowStyle) { wordWrap = true, fontSize = 14, alignment = TextAnchor.UpperLeft, richText = true };
+            for (int i = 0; i < cells.Count; i++)
+            {
+                int col = i % 2, row = i / 2;
+                float x = box.x + 30f + col * colW, y = y0 + row * rowH;
+                float ic = Mathf.Min(44f, rowH - 6f);
+                if (cells[i].Key != null) IntroUI.DrawSprite(new Rect(x, y + 2f, ic, ic), cells[i].Key, open[i] ? Color.white : new Color(0.35f, 0.35f, 0.38f, 0.9f));
+                GameFont.Shadowed(new Rect(x + ic + 8f, y + 2f, colW - ic - 12f, 20f), cells[i].Value[0], rowStyle, open[i] ? head : dim);
+                GameFont.Shadowed(new Rect(x + ic + 8f, y + 22f, colW - ic - 12f, 20f), open[i] ? "unlocked" : cells[i].Value[1], wrap, open[i] ? text : dim);
+            }
+            GameFont.Shadowed(new Rect(box.x, box.yMax - 30f, box.width, 22f), "Unlocked ones join the run's drops and shops  ·  Left / Right: pages  ·  Interact / Esc: close", small, dim);
+        }
+
         static bool Pad(ChaosInputDevice dev, string action)
         {
             if (dev == null) return false;
@@ -222,7 +314,7 @@ namespace WolHybridBosses
                 titleStyle = GameFont.Style(GUI.skin.label, 22, TextAnchor.MiddleCenter, true);
                 rowStyle = GameFont.Style(GUI.skin.label, 16, TextAnchor.MiddleLeft);
                 small = GameFont.Style(GUI.skin.label, 12, TextAnchor.MiddleCenter);
-                prompt = GameFont.Style(GUI.skin.label, 15, TextAnchor.MiddleCenter, false, true);
+                prompt = GameFont.Style(GUI.skin.label, 17, TextAnchor.MiddleCenter, false, true);
             }
             Player p = Elites.Player0;
             if (!IsOpen)
@@ -233,10 +325,21 @@ namespace WolHybridBosses
                 if (cam == null) return;
                 Vector3 sp = cam.WorldToScreenPoint(new Vector3(statueBounds.center.x, statueBounds.max.y + 0.4f, 0f));
                 if (sp.z < 0f) return;
-                GameFont.Shadowed(new Rect(sp.x - 200f, Screen.height - sp.y - 14f, 400f, 28f), "Rival League  ·  Glossary  ·  Chronicle  ·  Interact", prompt, new Color(1f, 0.85f, 0.45f));
+                // v2.4.5: on a dark band (it was hard to read over the statue).
+                string label = "Rival League  ·  Glossary  ·  Chronicle  ·  Pact  ·  Interact";
+                float tw = prompt.CalcSize(new GUIContent(label)).x + 28f;
+                Rect band = new Rect(sp.x - tw / 2f, Screen.height - sp.y - 17f, tw, 32f);
+                Color old = GUI.color;
+                GUI.color = new Color(0.04f, 0.03f, 0.07f, 0.85f);
+                GUI.DrawTexture(band, Texture2D.whiteTexture);
+                GUI.color = new Color(1f, 0.82f, 0.45f, 0.9f);
+                GUI.DrawTexture(new Rect(band.x, band.y, band.width, 2f), Texture2D.whiteTexture);
+                GUI.DrawTexture(new Rect(band.x, band.yMax - 2f, band.width, 2f), Texture2D.whiteTexture);
+                GUI.color = old;
+                GameFont.Shadowed(band, label, prompt, new Color(1f, 0.88f, 0.55f));
                 return;
             }
-            if (page == 1) DrawGlossary(); else if (page == 2) DrawChronicle(); else Draw();
+            if (page == 1) DrawGlossary(); else if (page == 2) DrawChronicle(); else if (page == 3) DrawPact(); else if (page == 4) DrawRewards(); else Draw();
         }
 
         static void Row(Rect box, ref float y, string left, string right, Color c)

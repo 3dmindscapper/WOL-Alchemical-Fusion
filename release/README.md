@@ -15,6 +15,9 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **The Shade.** Once you've unlocked a Pure version, a Council fight sometimes has a half-transparent apprentice in the Master's place. Its purple poison pools drain your infusions while you stand in them.
 - **Ouroboros.** Once the elements are free, the third section's Council fight is sometimes the whole Council as one serpent: the members one after another, then the last two together, trading elements.
 - **Game modes.** **Alchemical Rush**: Boss Rush with special mini-bosses, variant / infused / Shade Masters, Ouroboros on the last Council floor, Tomix at the shop and League points for clearing it. **Hard Work**: Hard Mode makes the mod's rolls harder too (tougher rivals, more elites, Chaos stages and special Masters) and pays more (versions 1.5x as likely, +1 League point per win). Both can be turned off in the modifiers menu.
+- **The Alchemist's Pact.** Toggle run modifiers at the wizard statue (Thin Purse, Chaos Tide, Elite Swarm, Rival Season, Volatile Elements, Glass Wizard, Shade-touched, Council Ascendant, Ouroboros Bound and more); each adds heat, and finishing a run raises your best Pact level, which unlocks new **infusion relics** (Catalyst, Mercury Vial, Retort, Salt of Saturn, Sal Ammoniac).
+- **Council arcana.** Cast a Council Master's own attacks: Zeal's Dragon Line and Fire Barrage, Freiya's Ice Greatsword and Water Bomb, Earth Pillar and Poison Bomb, Gale Blast and Wind Arrows, the Lightning twins' Shock Net, Thunder Drum, Shock Blender, Shrink Box and Chain Spin, and Sura's Chaos Wave and Chaos Ascension (her giant chaos spirit rises around you). Each signature changes the attack: a bigger greatsword, exploding fireballs, splitting water bombs, a massive pulling poison bomb, a volley of Chaos Waves and more. Each unlocks by beating that Master in a changed Council fight (corrupted, radiant, prismatic, infused or purified) and reaching its best Pact level; Sura's by beating Sura herself (Chaos Wave at Pact 5, Chaos Ascension at Pact 15).
+- **Echoes.** Beat a Council Master in its Purified form (with a best Pact of 8) for its **Echo**: its ghost appears beside you and fights with its own attacks. Beat Sura at Pact 10 for hers. Beat Azoth for **Azoth's Mirror** (a small copy of you that fights with you).
 
 ### Rival wizards
 - A **rival portal** can open in a stage's starting room. Inside is a wizard with its own robe, relics, arcana and signature, who talks back.
@@ -36,6 +39,7 @@ A run-changing content mod for Wizard of Legend: elemental bosses, rival wizards
 - **Random versions**: **Nocturne's shuffle** (free, with presets: full, arcana only, robe and relic, one element, alchemist) can roll any version you've unlocked.
 - **Infusion trials**: three waves with all your arcana forced into one element, for a pre-infused reward.
 - **Albedo: Pure versions**: unlock every element as a version of one arcana and it can be chosen Pure at Tomix: white, and each hit strikes with the enemy's weakest element. In runs it can't be infused but absorbs sacrificed arcana for extra damage of their element. The White Mantle boosts it.
+- **Version borders**: fused, dual and Pure arcana show a border in their colours on cards, shop cards, the HUD and Tomix's book.
 - **Found and sold versions**: every arcana that drops or is sold at the arcana merchant during a run rolls its version (the game's enhanced roll still applies on top): regular 75%, fused (one other element) 15%, dual fused 7%, and Pure 3% once you've unlocked that arcana's Pure version. Rarer versions cost more at the merchant. The chances are in the config.
 
 ### Robes (in the wardrobe, through LegendAPI)
@@ -66,6 +70,7 @@ Requires **BepInExPack of Legend** and **LegendAPI** (installed automatically). 
 - **Champion conversations**: Confirm / Interact (pad) or Space / Enter to go to the next line.
 - **Nocturne's shuffle menu**: stick / D-pad or Up / Down to choose, Confirm or Enter to deal. Your wizard stays put while any of the mod's menus is open.
 - **Test hotkeys** are off by default. Turn on `Debug.Hotkeys` in the config to use them; the list is in the project's ROADMAP.md. With them on, every mod robe is in the wardrobe for that session (Alt+R toggles it) and nothing is saved.
+- **Logging** is light by default (good for the Steam Deck): only warnings and errors. Turn on `Debug.VerboseLog` for the mod's detailed notes when reporting a bug.
 
 ## Files it creates
 All are in `BepInEx/config`:

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Reflection;
@@ -152,6 +152,7 @@ namespace WolHybridBosses
                 string name = "Arcana" + d.SkillID;
                 if (e.availableEnemySkillsDict != null && e.availableEnemySkillsDict.ContainsKey(name)) continue;
                 if (GetPrefab(d) == null) continue;
+                OwnerContext.Ensure(d.SkillID); // v2.4.34: its objects get the ownership patches now (they're otherwise patched gradually at home)
                 try
                 {
                     ArcanaState s = new ArcanaState(name, e.fsm, e, d);
@@ -328,6 +329,10 @@ namespace WolHybridBosses
     internal class ArcanaOwned : MonoBehaviour
     {
         public Enemy Owner;
+        // v2.4.34: how many exist; with none (and no cast running) the ownership patches skip their per-frame work.
+        internal static int Live;
+        void Awake() { Live++; }
+        void OnDestroy() { if (Live > 0) Live--; }
     }
 
     // Safety net: an enemy-cast arcana (or anything a rival casts) never damages the caster or any other enemy.

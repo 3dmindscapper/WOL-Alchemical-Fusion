@@ -101,4 +101,32 @@ namespace WolHybridBosses
             catch (Exception) { }
         }
     }
+
+    // v2.4.2: a projectile that recalculates its damage swaps in a fresh attack info (Falconry's signature falcon does
+    // it right after setup), and the recolour, bound to the old info, dropped itself: the signature was never coloured
+    // (nor infused). The fresh info goes through the infusion again (once per info, so nothing stacks).
+    [HarmonyPatch]
+    static class InfusedProjectileRecalcPatch
+    {
+        static IEnumerable<System.Reflection.MethodBase> TargetMethods()
+        {
+            foreach (Type t in new[] { typeof(Projectile), typeof(WindFalcon) })
+            {
+                System.Reflection.MethodInfo m = QuietLog.Declared(t, "UpdateCalculatedDamage");
+                if (m != null) yield return m;
+            }
+        }
+
+        static void Postfix(Projectile __instance)
+        {
+            try
+            {
+                Attack a = __instance != null ? __instance.attackBox : null;
+                if (a == null || a.atkInfo == null || !(a.atkInfo.entity is Player)) return;
+                if (!Infusion.Any || Infusion.Drained) return;
+                Infusion.ApplyToAttack(a);
+            }
+            catch (Exception) { }
+        }
+    }
 }

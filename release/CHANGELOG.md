@@ -1,5 +1,166 @@
 # Changelog
 
+## 2.4.34
+- **No more startup freeze (Steam Deck):** the setup that lets enemies and rivals cast player arcana safely used to patch about 570 game methods in one go when the game loaded, freezing it for around 20 seconds. Now it covers only arcana enemies can actually cast, and does a little each frame while you're at home (title, Hub, your room), pausing during runs. Whatever an enemy is given is set up the moment it gets it, so nothing waits on the background pass.
+- **Lighter every frame:** that setup's per-projectile check (which ran on your own spells too) now skips itself when no enemy-cast arcana exist, which is most of the time.
+## 2.4.33
+- **Lighter logging (Steam Deck):** the mod now writes only warnings, errors and its startup line by default. Its routine notes come back with the new `Debug.VerboseLog` setting (or with the test hotkeys on), for bug reports.
+- **Quieter startup:** about 40 "could not find method" warnings HarmonyX printed on every launch are gone (the mod looked for update methods some boss classes don't have).
+## 2.4.32
+- **Unlocks checked:** every Council arcana, Echo and Sura arcana unlock path was traced through the code (Council wins in a changed fight, Purified wins, Sura wins and the Pact levels all record and announce correctly).
+- **Fix:** in normal play the mod's arcana now always match their unlock condition in Tomi's book. A test session that opened them could otherwise leave them showing as unlocked. (With hotkeys on, what your testing opened stays open.)
+- **Statue glossary:** the Council arcana entry now explains the real unlocks, and there's a new Echoes entry (15s cooldown, Purified wins at Pact 8, Sura's at Pact 10, Azoth's Mirror).
+- **Tidy:** removed the abandoned Solve / Coagula / Athanor arcana and other unused code; the hotkey list's Alt+A entry is up to date.
+## 2.4.31
+- **Fix: Zeal (and any Echo) dragged the camera.** The game's camera centres on the players and every boss; a summoned Master counted as a boss. It no longer does.
+- **Echoes cycle much faster:** an Echo blinks next to its target before each attack instead of walking or chasing there, its wind-ups and recoveries are as short as a cast's, its animations play 30% faster, and each attack gets at most about 3 seconds before the next.
+## 2.4.30
+- **Fix: Sura's Chaos Ascension dragged you down.** The chaos spirit's own animation turns its collision back on; it's now kept off every frame and never touches you.
+- **Echoes: 15-second cooldown** for every Echo, Sura's included (was 32s, Sura's 40s).
+- **Echoes and the real Council Master:** your summons' hits now show damage numbers and hit effects (a boss attack's numbers are normally hidden, so their hits on the real Master looked like nothing). With hotkeys on, the log notes each summon's first hit on a boss ("ECHO ... hit LightningBoss for N").
+- **Echoes look:** no outline, and much less see-through (about 75%).
+## 2.4.29
+- **Sura's Chaos Ascension: the big guy.** Her giant hooded chaos spirit (the one from her Chaos Shield, with her inside) now rises around you while she unleashes her Chaos Beam and Chaos Wave unseen (her Chaos Ball first as your signature), and shatters when she's done. No ghost of Sura behind you any more.
+- **Fix: Sura's Chaos Ball and Chaos Wave hurt you** (the log named them). A Master's attacks carry its name; one named after a summoned Master is now its own even when made later by its projectiles. If a real Master of that kind is in the fight (or Sura, who borrows every Master's attacks), it goes to whichever of the two it's nearer.
+## 2.4.28
+- **Fix: Council arcana hurt you.** Since 2.4.22, attacks a summoned Master's objects make later (Shock Net's orbs firing, bombs going off, waves) weren't recognised as yours, so they hit you. Everything a Master's code creates is now remembered and its later attacks count as yours. If anything still hits you while a Master is out, the log names it ("ECHO you were hit while a Master was out: ...").
+- **Sura's Chaos Ascension:** her chaos monster is part of her own chaos-form animations, not a separate effect. Sura's ghost now rises just behind and above you and performs her Chaos Beam and Chaos Wave (her Chaos Ball first as your signature), monster and all. The wrong effect is gone.
+- **New test key: Alt+K** jumps to this tier's Council fight, plain (start a run first, press it on a stage), to test the arcana and Echoes against the real Master.
+## 2.4.27
+- **Fix: the crash on casting a Council arcana (found for real this time).** Since 2.4.22, the code that makes a summoned Master's attacks yours built its reference player attack the first time it was needed, and building it counted as one of the Master's attacks, so it built another, endlessly, until the game ran out of memory for it and crashed. It always hit the first Council cast of a session. The reference attack is now built before the Master appears, can never rebuild itself, and player attacks are never touched by that code. (The changes in 2.4.23-2.4.26 were aimed at the wrong cause; they're harmless and stay.)
+## 2.4.26
+- **Fix: crash when a Council arcana's Master attacked (Fire Barrage spawning Zeal and crashing).** The log notes showed it dying the moment her attack began. Since 2.4.22, the code that makes a summoned Master's attacks yours also added a marker to each attack while the game was still building it, and that crashed the game. The markers (and the bigger signature attacks) are now added a frame later.
+## 2.4.25
+- **Fix: crash when casting Fire Barrage** (the Master now appears fine; the crash came as her attack started). 2.4.21 patched the methods that throw the Masters' fireballs and bombs. Those patches are all gone: the Master's own attack loop now checks its fireballs and bombs every frame and marks them as its own (and as the signature's: Fire Barrage's blasts, Water Bomb's split, Poison Bomb's giant bomb). The Earth Master's arena-intro pillars are cleared as they appear instead.
+- The hotkey log notes now also cover the start of each attack ("ECHO step: ... starting / started / attack frame").
+## 2.4.24
+- **Fix: crash when a Council Master appeared** (Zeal for Fire Barrage or her Echo, seen twice). 2.4.22 hooked the game's attack creation and the Lightning partner's update, which ran while the Master appeared and crashed the game. Both hooks are gone. A Master's bombs and fireballs are now marked as its own where they're thrown, in hooks that were already working (2.4.23's change stays too).
+- With hotkeys on, the log notes each step of a Master appearing ("ECHO step: ..."), written straight away, so a crash shows how far it got.
+## 2.4.23
+- **Fix: crash when casting Fire Barrage's signature.** Its big explosions were created inside the game's own hit and clean-up callbacks, which crashed the game. Every signature effect (Fire Barrage's blasts, Water Bomb's split, Poison Bomb's giant bomb) now happens a frame later, outside them. Each blast is also a little lighter (one big explosion and two small ones).
+## 2.4.22
+- **Fix: summoned Masters made you invincible and stole enemy attacks.** Their attacks were recognised by the enemies' skill category, which every enemy shares. While any Council arcana or Echo was out (and for 8 seconds after), no enemy attack could hurt you, and enemy attacks near the Master turned into yours. This affected every room, matching Council fights included.
+- A summoned Master's attacks are now recognised only by a real link: it owns them, they were made while its own code ran (its partner's included), they sit on something it created, or its projectile names it as parent. The real Council Master in a matching fight is unaffected, and enemies hurt you normally while your Masters are out.
+## 2.4.21
+- **Sura's Chaos Ascension:** her chaos monster (the one that appears over her when she powers up) now rises over you and follows you while she casts.
+- **Fix: Ice Greatsword jerked the camera.** The hidden Freiya lunged at the target while being held on you, so the sword snapped back and forth. A cast no longer lunges.
+- **Fix: Poison Bomb's stone pillars.** They were the Earth Master's arena-intro pillars, raised every time he's summoned. A summoned Earth Master no longer raises them.
+- **Fix: signatures that didn't trigger.** They're now set where each attack spawns its bombs and fireballs:
+  - Poison Bomb's signature throws one giant bomb (not several) that drags enemies into its poison.
+  - Water Bomb's signature splits each bomb into rings of splashes.
+  - Fire Barrage's signature fireballs end in a big, visible explosion (also when one fades out without hitting).
+- **Chaos Wave:** no portal on cast (the chaos burst stays); the signature's waves fan out instead of stacking.
+- **Lightning casts:** the twins' partner is hidden too; only the Echo shows them.
+- **Shrink Box** is smaller (full size as your signature).
+## 2.4.20
+- **Signatures reworked: no more delay.** A signature repeated the attack, which meant a second full wind-up. Now each changes the attack instead:
+  - Freiya's Ice Greatsword: an even bigger greatsword (no second swing, no camera nudge).
+  - Zeal's Fire Barrage: bigger fireballs, each ending in a big explosion.
+  - Freiya's Water Bomb: its bombs split into rings of splashes when they land.
+  - Poison Bomb: one massive bomb that drags enemies into its poison, with stone bursts.
+  - Sura's Chaos Wave: three waves in quick succession.
+  - Gale Blast and Wind Arrows bigger; Shock Net with twice the orbs.
+- **Faster casts:** a Council arcana's wind-up is much shorter, and Echoes are quicker too (Sura's included).
+- **Sura's Chaos Wave** opens with a chaos portal and burst at your feet.
+- **New: Sura's Chaos Ascension.** Her chaos monster from her final form rises over you while she unleashes her Chaos Cluster and Chaos Spear (her Chaos Beam too as your signature). Beat Sura at Pact 15.
+- **Lightning twins:** Shock Net is Shock Net again (twice the orbs as your signature). **Thunder Drum** is its own arcana (bigger waves), and three of their attacks no player arcana matches join it: **Shock Blender**, **Shrink Box** and **Chain Spin**. The partner takes part as a ghost.
+- **Fix:** Poison Bomb no longer raises the Earth Master's stone pillars.
+## 2.4.19
+- **New: Sura joins.** **Echo of Sura**: her ghost fights beside you with her Chaos Beam and Chaos Ball (more as your signature). **Sura's Chaos Wave**: her Chaos Wave from you (then her Chaos Ball as your signature).
+- **Changed: Freiya's arcana is now her Ice Greatsword** (two slashes as your signature); Aqua Beam stays in her Echo.
+- **New Council arcana** for Master attacks no player arcana matches: **Zeal's Fire Barrage**, **Freiya's Water Bomb**, **Poison Bomb** (Earth Master), **Wind Arrows** (Wind Master). Gale Blast's signature is now two Gale Blasts.
+- **Unlocks refined (they were too easy for how strong they are):**
+  - Council arcana: beat that Master in a changed Council fight (corrupted, radiant, prismatic, infused or purified) and reach its best Pact level (Dragon Line 4, Fire Barrage 6, Ice Greatsword 7, Water Bomb 9, Earth Pillar 10, Poison Bomb 12, Gale Blast 14, Wind Arrows 16, Shock Net 18).
+  - Echoes: beat the Master Purified, with a best Pact of 8.
+  - Sura: her Chaos Wave for beating Sura herself at Pact 5, her Echo at Pact 10.
+  - The statue's rewards gallery shows each condition.
+- **Balance:** Council arcana deal 50% of the Master's damage (was 60%) on a 10s cooldown (was 7s); Echoes deal 40% on a 32s cooldown (was 20s; Sura's 40s).
+- **Echoes look like ghosts:** pale blue-white, half see-through and flickering, so it doesn't seem the real Master is there.
+## 2.4.18
+- **Fix: Thunder Drum's drum was invisible.** The drum is the Lightning Master's partner, who turns into it. She stays visible for Thunder Drum while the Master stays hidden.
+- **Fix: the Wind Master's hair and wind left showing** (Gale Blast, the Wind Echo after it leaves). Hiding a Master now covers every kind of renderer, particles included, and its particle effects stop. Its attacks stay visible.
+## 2.4.17
+- **Fix: Thunder Drum (Shock Net's signature) never played.** The Lightning Master dashes into place before drumming, and that dash was refused, which ended its turn. A dash that leads into its given attack is now allowed.
+- **Fix: a wind swirl left floating after Gale Blast and the Wind Echo.** The Wind Master's wind ball and ready effect follow it without being part of its body. They're now hidden with the cast and removed when it leaves.
+## 2.4.16
+- **Fix: the Wind Master's vortex pulling you in.** Its pull is a gravity field, the only thing in the game that drags bodies. While a friendly Wind Master is out (or just leaving) and no real one is fighting you, no gravity field can pull you, whatever object it sits on.
+- **Diagnosis:** the log now notes every state a summoned Master enters ("ECHO AirBoss enters ...") and when a pull on you was blocked.
+## 2.4.15
+- **Fix: the Wind Echo's "vortex" pulling and hurting you.** When an Echo left early, the arrows its Gale Blast fires after a short delay came out as plain boss arrows: they hit you, and a charged wind arrow catches and spins its target. A Master now lingers for 8 seconds after it leaves, invisible and doing nothing, so everything it set going stays yours.
+- **Better: visible Echoes attack sooner.** A chasing attack (Gale Blast) fires from 8 units away instead of running all the way to its target. An Echo leaves only if it gets more than 22 units from you.
+## 2.4.14
+- **Fix: Echoes sliding off the map.** 2.4.13 made the Masters' bodies non-solid, so a visible Echo (Freiya's Dragon Line, the Wind Master's chase) went through walls. Echoes keep their walls again, and one that strays more than 16 units from you leaves.
+- **Fix: being shoved, carried or launched (Shock Net, Gale Blast).** The Lightning Master turns its colliders back on mid-attack, and the hidden Master glued to you launched you. Now no collider of a summoned Master (or its partner) can ever touch yours, checked every physics step.
+- **Fix: Gale Blast (cast) never fired.** The hidden Wind Master kept chasing its target while glued to you (the vibrating). It now attacks from where you stand at once.
+- **Fix: attacks aimed at you.** A Master's attack picks its spot when it starts; that start now sees the enemies as its targets too.
+## 2.4.13
+- **Fix: summoned Masters shoved you.** Their bodies (and the Lightning twins' second Master) are no longer solid: Gale Blast no longer makes you vibrate, and Shock Net no longer pushes you down and takes away your control.
+- **Fix: leftovers.** The Lightning twins' partner, their orbs and the Earth Master's pillars go when the Master does; the Wind Master's vortex is cleared the moment it appears (no more pulling you in); its pillars aren't solid while they stand, so you can't get stuck in them.
+- **Fix: attacks cut short.** A Master may continue the steps of the attack it was given (Aqua Beam was being cut off, leaving its arrows behind); anything else still ends its turn (logged as "ECHO refused ...").
+
+## 2.4.12
+- **Fix: summoned Masters attacked you.** A Master keeps its own reference to who it fights; it now points at the enemies (2.4.9 lost this). Their hits can't touch you either, knockback included (Shock Net's burst blasted you away).
+- **Fix: no more follow-ups.** A summoned Master can only enter the attacks it was given: no Wind Master vortex pulling you in, no lingering after its attack, no wandering off.
+- **Faster:** a summoned Master's wind-ups and recoveries take about a third of the time.
+- **Fix: no camera drag** while a Master is on your side.
+- **Fix: the cast versions stay hidden** (Freiya no longer shows up during Aqua Beam).
+- **Dragon Line:** dashes where you aim, and its dragon arcs (the Fire Arcs) now actually launch.
+
+## 2.4.11
+- **Freiya's Dragon Line, rebuilt as a real player arcana:** you dash 10 units toward the nearest enemy (stopped by walls, untouchable while dashing), leaving her fire trail behind you and throwing her fans of Fire Arcs as you go. As your signature: a 14-unit dash with twice the fans. Its card is Fire Arc.
+- **Echoes are a proper summon now:** the Master fights beside you for three of its attacks in a row (more as your signature), with a 20s cooldown, instead of a single attack that overlapped with its Council arcana.
+
+## 2.4.10
+- **Council arcana show in Tomi's and Tomix's books** once unlocked (also in test mode), so you can equip them, as your signature too.
+- **No more extra attacks:** a summoned Master performs only the attack it was given and leaves the moment it ends (it used to carry on with fireballs, poison and more).
+- **The cast versions are fully hidden** (the Master no longer shows up on you) and use attacks where the Master stands still, named after what they are: Freiya's Fire Barrage / Vacuum Explosion (Fire Bombard card), Aqua Beam / Water Bomb, Earth Pillar / Earth Clap (Earth Drill card), Gale Blast / Wind Arrows, Shock Net / Thunder Drum. Dragon Line and Sky Javelin, which move the Master around, stay with the Echoes; the Earth Echo leaps instead of the pillar-less Rock Throw.
+
+## 2.4.9
+- **Council arcana replace the alchemical ones.** Solve, Coagula and Athanor are gone. In their place, five arcana that cast a Council Master's own attack from you, with its second attack as your signature, each on the matching card art: Freiya's Dragon Line / Fire Barrage (Fire Arc card, Pact 4), the Frost Master's Aqua Beam / Water Bomb (Aqua Beam, Pact 7), the Earth Master's Rock Throw / Earth Pillar (Throw Boulder, Pact 10), the Wind Master's Gale Blast / Wind Arrows (Vortex Wave, Pact 14), the Lightning Masters' Sky Javelin / Shock Net (Lightning Storm, Pact 18). Each is named after its Master.
+- **Fix: the Council Echoes attacked you.** Their attacks now aim at enemies and count as yours (and never hurt you); as your signature the Master performs its second attack instead of its ultimate.
+- **Fix:** the Wind Master's vortex no longer stays after it leaves, and it no longer flies off with the camera (that was its ultimate).
+
+## 2.4.8
+- **Council Echoes summon the Master itself:** its own body, pale and on your side, performs one of its real attacks (the Flame Empress' Dragon Line, the Frost Master's Aqua Beam, the Earth Master's Rock Throw, the Wind Master's Gale Blast, the Lightning Masters' Sky Javelin); cast as your signature, it performs its ultimate. Its attacks hit enemies, never you (60% of its damage), then it fades.
+- **Azoth's Mirror's icon:** your wizard in your robe's colours on an arcana card, without the dark box.
+- **Each arcana has its own look:** Solve opens a Chaos portal on the enemy in your last element, then bursts; Coagula gathers a pool at your feet that pulses through your arcana's elements; Athanor rings you with flame bursts in six elements' colours. Their icons are different cards now (Hammer Throw, Earth Ward, Fire Ward), recoloured.
+
+## 2.4.7
+- **Council Echoes:** their icons show the Master's own portrait over a card of its element (they came out white), and each is named after its Master's first name (for example "Freiya's Echo").
+- **Azoth's Mirror** summons a real teammate: the game's own wizard AI fighting on your side (like the team match's ally), small and in your robe's colours, for 12s (20s as a signature). Its icon is a wizard in your robe's colours.
+- **The mod's arcana use the game's own effects:** their impacts are the game's explosion recoloured onto the element, with that element's own hit effect (splash, sparks, crater, gale...), instead of the mod's generic burst.
+
+## 2.4.6
+- **The mod's arcana are back on, fixed.** In 2.4.3 they froze your wizard: Solve, Coagula, Athanor and Azoth's Mirror had no element, and the game files every arcana under its element while building your wizard, so it stopped partway. They're Chaos arcana now, every element they use is prepared first, and if one of them ever fails to build, only that arcana is skipped (logged) and your wizard is set up as normal.
+- **In the run's pools:** unlocked relics and arcana now appear in drops, chests and shops during a run, as well as in the relic chest at home.
+- **Relics and Arcana page** (fifth page of the wizard statue's board): every infusion relic and new arcana with its art, its name, and how to unlock it (greyed until then).
+- Test keys (with Debug.Hotkeys on): Alt+A drops every new arcana around you, Alt+L every infusion relic.
+- Enemies don't use the new arcana or relics yet.
+
+## 2.4.5
+- **Fix: smeared HUD icons.** The version border on the HUD drew blurred copies of the icon around itself. The slot's own border frame now takes the version's colour instead (dimmed while the arcana is cooling down), and the icon stays clean.
+- The prompt over the wizard statue sits on a dark band, in a larger font, so it's readable.
+
+## 2.4.4
+- **Fix: you could get stuck unable to move.** The mod's new arcana (Solve, Coagula, Athanor, Azoth's Mirror, the Council Echoes) are now off by default (config Arcana.CustomArcana, experimental): registering them through LegendAPI is the likely cause. With the option on, any error while the game loads their stats is now written to the log.
+
+## 2.4.3
+- **The Alchemist's Pact.** A fourth page on the wizard statue's board: 11 run modifiers you toggle on or off at any time, each adding heat (Thin Purse, Sealed Tome, Chaos Tide, Unstable Mixture, Elite Swarm, Rival Season, Volatile Elements, Glass Wizard, Shade-touched, Council Ascendant, Ouroboros Bound; up to Pact 20). Finishing a run (the final room won) raises your best Pact level, which unlocks the new relics and arcana below. At Pact 0 nothing changes.
+- **Five infusion relics** (Pact 3, 6, 9, 12, 15): Catalyst (infusion bonus +20% instead of +10%), Mercury Vial (every third cast of a dual arcana carries both elements' status), Retort (Tomix refunds 40% of the gold), Salt of Saturn (Tomix 40% cheaper, but each infusion costs 8% of your max health), Sal Ammoniac (a Pure arcana's attunements count double). Icons are vanilla relics, recoloured.
+- **New arcana** (real arcana through LegendAPI: they drop, sell, equip and infuse like any other):
+  - Solve (Pact 5): a burst on the nearest enemy in the element of the last arcana you cast. Coagula (Pact 10): four pulses around you, each the element of one of your equipped arcana. Athanor (Pact 18): a ring of six bursts, one of each element.
+  - Azoth's Mirror (beat Azoth): a small clone of you for 12s that echoes each arcana you cast as a smaller burst of its element, versions included.
+  - Echoes of the Council (beat each Master in its Purified form): the Master's ghost appears and casts a pattern of its element (a flame line, a frost ring, three slams, a gale spiral, lightning strikes). Their icons show the Master over a card of its element.
+- **Your own icons:** put `<ID>.png` in an `icons` folder next to the mod's DLL to replace any of the new relic or arcana icons.
+
+## 2.4.2
+- **Version borders.** Fused, dual and Pure arcana now have a border on dropped cards, shop cards, the HUD's skill slots and Tomix's book: the element's colour for fused, the two colours alternating for dual, a white shimmer for Pure (crimson and gold in the Philosopher's Robe). Config Infusion.VersionBorders.
+- **Elemental Coffin Knights** land their jump attack with a small burst of their element (config Enemies.CoffinLandingBlast).
+- **Fix:** Falconry's signature falcon now takes its infused colour (and element). It swapped in a fresh attack right after it was set up, which dropped the recolour.
+- **Fix:** Lightning (and other elemental) Blob Barragers' thrown blobs match their body instead of turning black.
+- **Fix:** the Radiant (and other variant) Thunder Twins speak their custom lines.
+- **Fix:** Nocturne's in-run card shuffle shows each card's version (and border) before you pick it.
+
 ## 2.4.1
 - **Alchemical Rush (Boss Rush).** Boss Rush now uses the mod: each mini-boss floor holds a special mini-boss 60% of the time (every fight once before any repeats), each Council floor can be a variant Master, an infused Master or the Shade, and the last Council floor is Ouroboros once the elements are free. Tomix comes to the shop, the final floor rolls the final champions, and clearing the rush gives +5 League points.
 - **Hard Work (Hard Mode).** With Hard Mode on, rivals roll one difficulty step up; elites, Chaos stages, infused Masters, the Shade and Ouroboros are 1.5x as likely; fused, dual and Pure drops are 1.5x as likely; rival wins give +1 League point.

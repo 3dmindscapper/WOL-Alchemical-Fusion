@@ -34,7 +34,7 @@ namespace WolHybridBosses
             if (Level.isBossRushMode) return GameModes.AlchemicalRush ? GameModes.RushCouncil() : CouncilSpecial.None; // v2.4.1
             if (CouncilCorruption.CouncilVariant(tier) != StageVariant.None) return CouncilSpecial.None;
             float hard = GameModes.HardScale; // v2.4.1: Hard Work
-            if (tier == 2 && InfusedStages.Unlocked && UnityEngine.Random.value < Plugin.OuroborosChance.Value * hard) return CouncilSpecial.Ouroboros;
+            if (tier == 2 && InfusedStages.Unlocked && (PactModifiers.OuroborosBound || UnityEngine.Random.value < Plugin.OuroborosChance.Value * hard)) return CouncilSpecial.Ouroboros; // v2.4.3: Pact, Ouroboros Bound
             if (PureBegun && UnityEngine.Random.value < Plugin.ShadeChance.Value * hard) return CouncilSpecial.Shade;
             return CouncilSpecial.None;
         }
