@@ -1,0 +1,10 @@
+{
+  "name": "WOL_Alchemical_Fusion",
+  "version_number": "2.4.95",
+  "website_url": "https://github.com/3dmindscapper/WOL-Hybrid_Bosses",
+  "description": "Elemental giants, rival wizards, a Rival League, Chaos and Infused stages, elites, arcana infusion with Tomix, and the Magnum Opus: Pure arcana, new robes and Azoth. Requires LegendAPI; WoL Arcanos recommended (Radiant / Prism).",
+  "dependencies": [
+    "Modding_Council-BepInExPack_of_Legend-5.4.2100",
+    "RandomlyAwesome-LegendAPI-2.2.1"
+  ]
+}
