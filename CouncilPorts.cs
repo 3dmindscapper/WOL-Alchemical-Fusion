@@ -49,6 +49,14 @@ namespace WolHybridBosses
             if (trail != null) UnityEngine.Object.Destroy(trail.gameObject, 2f);
         }
 
+        // v2.4.37: the same fan for another arcana (Ember Wings), under its own ID.
+        internal static void FireArcsFrom(Player p, Vector2 at, Vector2 dir, bool positive, bool sig, string skillID)
+        {
+            string keep = arcID; arcID = skillID;
+            try { FireArcs(p, at, dir, positive, sig); } finally { arcID = keep; }
+        }
+        static string arcID = DragonLineID;
+
         // Her fan: five Fire Arcs from your spot, curving out to one side (alternating), as the boss throws them.
         static void FireArcs(Player p, Vector2 at, Vector2 dir, bool positive, bool sig)
         {
@@ -64,7 +72,7 @@ namespace WolHybridBosses
                     FireArc fa = proj as FireArc;
                     if (fa == null) continue;
                     AttackInfo info = fa.attackBox != null ? fa.attackBox.SetAttackInfo("Player", "ShootFireArc", 1, sig) : null;
-                    if (info != null) { info.skillID = DragonLineID; try { Infusion.ApplyToAttack(fa.attackBox); } catch (Exception) { } }
+                    if (info != null) { info.skillID = arcID; try { Infusion.ApplyToAttack(fa.attackBox); } catch (Exception) { } }
                     fa.positiveApproach = positive;
                     fa.targetVector = dir;
                     if (fa.attackBox != null) fa.attackBox.knockbackOverwriteVector = dir;
@@ -77,6 +85,22 @@ namespace WolHybridBosses
                 }
                 catch (Exception ex) { Plugin.Log.LogWarning("DRAGON LINE arc: " + ex.Message); return; }
             }
+        }
+
+        // v2.4.35: the same trail on any object (the Fire Cyclone), spread over its life.
+        internal static Wave FireTrailOn(Transform follow, int count, float rate)
+        {
+            try
+            {
+                GameObject prefab = FireWall.Prefab;
+                if (prefab == null || follow == null) return null;
+                FireWall w = Globals.ChaosInst<FireWall>(prefab, null, (Vector3?)follow.position, null);
+                if (w == null) return null;
+                w.SetSkillData("Player", "SummonFireWall", 1, false, false);
+                w.wavePoolSize = count; w.maxWaveCount = count; w.spawnRate = rate; w.destroyDelay = 0.125f; w.spawnTransform = follow;
+                return w;
+            }
+            catch (Exception ex) { Plugin.Log.LogWarning("FIRE trail: " + ex.Message); return null; }
         }
 
         // Her trail: the Fire Wall wave following you (yours: the player's Fire Wall stats).

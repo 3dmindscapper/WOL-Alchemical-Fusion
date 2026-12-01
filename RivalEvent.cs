@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -14,7 +14,7 @@ namespace WolHybridBosses
     // (floor, walls, pits, decorations and checkpoints under the room's own transform), so it all happens in the same
     // scene: nothing reloads and the stage's progress is untouched. Checkpoints (safe floor spots) place the arrival
     // point and the rival.
-    internal enum RivalMode { Duel, Tournament, Team, Rebis } // v1.1.0 (v2.3.16: the Rebis)
+    internal enum RivalMode { Duel, Tournament, Team, Rebis, Alchemist, Necromancer } // v1.1.0 (v2.3.16: the Rebis; v2.4.51: the Alchemist rival)
 
     internal class RivalEvent : MonoBehaviour
     {
@@ -124,7 +124,14 @@ namespace WolHybridBosses
                 if (r < Plugin.TournamentChance.Value) ev.mode = RivalMode.Tournament;
                 else if (r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value) ev.mode = RivalMode.Team;
                 else if (ev.tier != RivalTier.Easy && r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value + Plugin.RebisChance.Value) ev.mode = RivalMode.Rebis; // v2.3.16
+                // v2.4.51: once the Alchemy page is open (the Primordial Alchemist beaten), an alchemist may come to test you
+                else if (ev.tier != RivalTier.Easy && AlchemyElement.Open && r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value + Plugin.RebisChance.Value + Plugin.AlchemistRivalChance.Value) ev.mode = RivalMode.Alchemist;
+                // v2.4.59: the Necromancer, likewise (the gate to necromancy)
+                else if (ev.tier != RivalTier.Easy && AlchemyElement.Open && r < Plugin.TournamentChance.Value + Plugin.TeamMatchChance.Value + Plugin.RebisChance.Value + Plugin.AlchemistRivalChance.Value + Plugin.NecromancerChance.Value) ev.mode = RivalMode.Necromancer;
             }
+            if (!archon && !forceMode.HasValue && !ev.echo && grudge == null && NecroStage.OnStage) ev.mode = RivalMode.Necromancer; // v2.4.69: the Ossuary is its home
+            if (!archon && !forceMode.HasValue && !ev.echo && grudge == null && AthanorStage.OnStage) ev.mode = RivalMode.Alchemist; // v2.4.81: the Athanor is the Alchemist's
+            if ((ev.mode == RivalMode.Alchemist || ev.mode == RivalMode.Necromancer) && ev.tier == RivalTier.Easy) ev.tier = RivalTier.Medium;
             if (!ev.Build()) { Destroy(go); return; }
             Current = ev;
             if (announce)
@@ -135,6 +142,10 @@ namespace WolHybridBosses
                     IntroUI.Show("A team match has opened", "In the starting room  ·  you and an ally against two rivals", TeamColor, null, AnnounceSeconds);
                 else if (ev.mode == RivalMode.Rebis)
                     IntroUI.Show("The Rebis has opened a portal", "In the starting room  ·  two wizards bound as one", Rebis.Colour, null, AnnounceSeconds);
+                else if (ev.mode == RivalMode.Necromancer)
+                    IntroUI.Show("A necromancer has opened a portal", "In the starting room  ·  bone, graves and the risen dead  ·  " + ev.tier, NecromancerRival.Colour, null, AnnounceSeconds);
+                else if (ev.mode == RivalMode.Alchemist)
+                    IntroUI.Show("An alchemist has opened a portal", "In the starting room  ·  transmutation circles, flasks and gold  ·  " + ev.tier, AlchemistRival.Colour, null, AnnounceSeconds);
                 else if (ev.grudge != null)
                     IntroUI.Show("A rival wants a rematch", "In the starting room  ·  " + ElementalGiants.ElementColorName(prefix) + " rival  ·  " + ev.tier + "  ·  some of its arcana infused", ElementalGiants.ElementColor(prefix), null, AnnounceSeconds);
                 else if (ev.echo)
@@ -156,7 +167,7 @@ namespace WolHybridBosses
                 return false;
             }
             arenaArrival = Central(arenaRoom, arenaSpots);
-            entrance = MakePortal(entrancePos, arenaArrival, mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix));
+            entrance = MakePortal(entrancePos, arenaArrival, mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : mode == RivalMode.Alchemist ? AlchemistRival.Colour : mode == RivalMode.Necromancer ? NecromancerRival.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix));
             if (entrance != null)
             {
                 RivalPortal rp = entrance.AddComponent<RivalPortal>();
@@ -164,10 +175,12 @@ namespace WolHybridBosses
                 rp.Tier = tier;
                 rp.IsEcho = echo;
                 // v1.1.1: what's behind it, under the portal.
-                Color lc = mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix);
+                Color lc = mode == RivalMode.Tournament ? TournamentColor : mode == RivalMode.Team ? TeamColor : mode == RivalMode.Rebis ? Rebis.Colour : mode == RivalMode.Alchemist ? AlchemistRival.Colour : mode == RivalMode.Necromancer ? NecromancerRival.Colour : echo ? EchoColor : ElementalGiants.ElementColor(prefix);
                 string lt = mode == RivalMode.Tournament ? "Rival tournament  ·  3 rounds"
                     : mode == RivalMode.Team ? "Team match  ·  2 vs 2"
                     : mode == RivalMode.Rebis ? "The Rebis  ·  " + tier
+                    : mode == RivalMode.Alchemist ? "Alchemist rival  ·  " + tier
+                    : mode == RivalMode.Necromancer ? "Necromancer  ·  " + tier
                     : echo ? "Echo of your last run"
                     : grudge != null ? "Rematch  ·  " + ElementalGiants.ElementColorName(prefix) + " rival  ·  " + tier
                     : forceArchon ? "Archon  ·  " + ElementalGiants.ElementColorName(prefix)
@@ -615,6 +628,8 @@ namespace WolHybridBosses
             if (mode == RivalMode.Tournament) { yield return StartCoroutine(RunTournament()); if (!PlayerDown()) OpenWayBack(); yield break; }
             if (mode == RivalMode.Team) { yield return StartCoroutine(RunTeam()); if (!PlayerDown()) OpenWayBack(); yield break; }
             if (mode == RivalMode.Rebis) { yield return StartCoroutine(RunRebis()); if (!PlayerDown()) OpenWayBack(); yield break; } // v2.3.16
+            if (mode == RivalMode.Alchemist) { yield return StartCoroutine(RunAlchemist()); if (!PlayerDown()) OpenWayBack(); yield break; } // v2.4.51
+            if (mode == RivalMode.Necromancer) { yield return StartCoroutine(RunNecromancer()); if (!PlayerDown()) OpenWayBack(); yield break; } // v2.4.59
 
             // The Hard portal sometimes holds an Archon (a final champion, with its half-health phase) instead.
             bool archon = forceArchon || (!echo && grudge == null && tier == RivalTier.Hard && UnityEngine.Random.value < Plugin.ArchonRivalChance.Value);
@@ -630,6 +645,7 @@ namespace WolHybridBosses
                 RivalMarker mk = rival.GetComponent<RivalMarker>();
                 if (mk != null) mk.Echo = record;
                 EchoRecorder.FoughtThisRun = true;
+            ExpansionProgress.Count("echo.faced"); // v2.4.37: Echo of the Last Run's unlock
             }
             // v1.1.0: the league's named rival for this element (not the Echo, not an Archon).
             LeagueRival league = (record == null && !archon) ? League.For(rivalPrefix) : null;
@@ -816,6 +832,8 @@ namespace WolHybridBosses
             yield return null;
             if (sol != null) sol.enabled = false;
             if (luna != null) luna.enabled = false;
+            if (sol != null) RobeArt.Dress(sol, RobeArt.ForElement(RobeArt.Sol, sol.element));   // v2.4.48: in their robes from the start (from Bind before:
+            if (luna != null) RobeArt.Dress(luna, RobeArt.ForElement(RobeArt.Luna, luna.element)); // the intro showed their element robes)
             string nameS = Rebis.SolName(sp), nameL = Rebis.LunaName(lp);
             IntroUI.Show("The Rebis", "Sol and Luna, two wizards bound as one  ·  strike one and the other heals  ·  hit both together", Rebis.Colour, null, 3.5f);
             yield return new WaitForSeconds(3.5f);
@@ -840,12 +858,79 @@ namespace WolHybridBosses
                 yield return new WaitForSeconds(0.25f);
             }
             Bounties.Report(BountyKind.Rival, null);
+            ExpansionProgress.Count("rebis.wins"); // v2.4.35
             Vector2 prize = arenaArrival + new Vector2(0f, 2f);
             // v2.4.1: one chest (gold on Hard portals) and always a dual arcana of their two elements.
             RivalRewards.SpawnChest(prize, tier == RivalTier.Hard, StageVariant.None);
             string arcana = RebisPrize(prize + new Vector2(2.5f, 0f), sp, lp);
             IntroUI.Show("The Rebis is undone", (tier == RivalTier.Hard ? "A gold chest" : "A chest") + (arcana != null ? "  ·  " + arcana : ""), Rebis.Colour, null, 4f);
             Plugin.Log.LogInfo("REBIS defeated" + (arcana != null ? " (prize " + arcana + ")" : ""));
+        }
+
+        // v2.4.51 The Alchemist rival: an adept who found the Primordial Alchemist's notes after you beat it, casting
+        // alchemy (AlchemyPorts) in a white-and-crimson robe. Its prize: a chest (gold on Hard) and one of the Alchemy
+        // arcana you've unlocked and don't hold.
+        IEnumerator RunAlchemist()
+        {
+            string basePrefix = Array.IndexOf(ElementalGiants.Prefixes, prefix) >= 0 ? prefix : ElementalGiants.Prefixes[UnityEngine.Random.Range(0, ElementalGiants.Prefixes.Length)];
+            Enemy r = Rivals.Spawn(RivalSpot(new Vector2(0f, 6f)), basePrefix, tier);
+            if (r == null) yield break;
+            RivalMarker mk = r.GetComponent<RivalMarker>();
+            if (mk != null) { mk.Adept = true; mk.NoChest = true; }
+            rival = r;
+            yield return null; // its Start + hostile setup
+            yield return null;
+            string name = AlchemistRival.PickName();
+            string title = name + ", Alchemist Rival";
+            yield return StartCoroutine(Rivals.Intro(r, title, tier + "  ·  an adept of the Alchemist's notes"));
+            RivalSpeech.Say(title, AlchemistRival.Greet(), AlchemistRival.Colour);
+            if (r != null) { AlchemistBanter b = r.gameObject.AddComponent<AlchemistBanter>(); b.Speaker = title; }
+            while (Alive(r))
+            {
+                if (PlayerDown()) yield break;
+                yield return new WaitForSeconds(0.25f);
+            }
+            Bounties.Report(BountyKind.Rival, null);
+            ExpansionProgress.Count("alchemist.rival.wins");
+            Vector2 prize = arenaArrival + new Vector2(0f, 2f);
+            RivalRewards.SpawnChest(prize, tier == RivalTier.Hard, StageVariant.None);
+            string arcana = AlchemistRival.Prize(prize + new Vector2(2.5f, 0f));
+            IntroUI.Show(name + "'s transmutation fails", (tier == RivalTier.Hard ? "A gold chest" : "A chest") + (arcana != null ? "  ·  and " + arcana : ""), AlchemistRival.Colour, null, 4f);
+            Plugin.Log.LogInfo("ALCHEMIST RIVAL defeated (" + name + ", " + tier + ")" + (arcana != null ? ", prize " + arcana : ""));
+        }
+
+        // v2.4.59 The Necromancer: bone darts, grave hands, raised Skeleton Mages and a death knell. The first win opens
+        // the necromancy arcana (Necro.Open: the unlock counter announces them). Its prize: a chest and a necromancy
+        // arcana you've unlocked and don't hold. Its raised mages crumble when it falls.
+        IEnumerator RunNecromancer()
+        {
+            string basePrefix = Array.IndexOf(ElementalGiants.Prefixes, prefix) >= 0 ? prefix : ElementalGiants.Prefixes[UnityEngine.Random.Range(0, ElementalGiants.Prefixes.Length)];
+            Enemy r = Rivals.Spawn(RivalSpot(new Vector2(0f, 6f)), basePrefix, tier);
+            if (r == null) yield break;
+            RivalMarker mk = r.GetComponent<RivalMarker>();
+            if (mk != null) { mk.Necro = true; mk.NoChest = true; }
+            rival = r;
+            yield return null; // its Start + hostile setup
+            yield return null;
+            string name = NecromancerRival.PickName();
+            string title = name + ", the Necromancer";
+            bool first = !Necro.Open;
+            yield return StartCoroutine(Rivals.Intro(r, title, tier + "  ·  " + (first ? "the keeper of the Nigredo" : "the dead answer it")));
+            RivalSpeech.Say(title, NecromancerRival.Greet(), NecromancerRival.Colour);
+            if (r != null) { NecromancerBanter b = r.gameObject.AddComponent<NecromancerBanter>(); b.Speaker = title; }
+            while (Alive(r))
+            {
+                if (PlayerDown()) { NecroPorts.Unraise(); yield break; }
+                yield return new WaitForSeconds(0.25f);
+            }
+            NecroPorts.Unraise();
+            Bounties.Report(BountyKind.Rival, null);
+            ExpansionProgress.Count("necromancer.wins"); // the first one opens necromancy and announces its arcana
+            Vector2 prize = arenaArrival + new Vector2(0f, 2f);
+            RivalRewards.SpawnChest(prize, tier == RivalTier.Hard, StageVariant.None);
+            string arcana = NecromancerRival.Prize(prize + new Vector2(2.5f, 0f));
+            IntroUI.Show(first ? "The Nigredo opens" : name + " returns to the grave", (first ? "Necromancy is yours: its arcana join the Alchemy page  ·  " : "") + (tier == RivalTier.Hard ? "A gold chest" : "A chest") + (arcana != null ? "  ·  and " + arcana : ""), NecromancerRival.Colour, null, 5f);
+            Plugin.Log.LogInfo("NECROMANCER defeated (" + name + ", " + tier + ")" + (arcana != null ? ", prize " + arcana : "") + (first ? ", necromancy opened" : ""));
         }
 
         // A dual version of the pair's elements, on an arcana you've unlocked and don't hold (of neither element).

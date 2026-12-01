@@ -278,6 +278,192 @@ Future ideas, none scheduled. Sizes are rough (S / M / L).
 #### How they fit together
 Pure versions are the personal goal (finish an arcana's collection). Infused stages are the world-changing reward (finish the Alchemist). The two feed each other: infused stages drop dual versions of their pair, which speeds up Pure unlocks. Together they make the post-game loop: collect, master, then face a world where the elements mix freely. Suggested order: Pure versions first (self-contained, mostly reuse), then infused stages (larger, touches stage generation).
 
+### Alchemy arcana: next steps 💬
+*Written for 2.4.50, updated for 2.4.51. Today there are nine Alchemy arcana: Transmutation Circle, Element Theft, Great Work, Distillation Flask, Homunculus Mimic, Decomposition, Citrine Absorption, Rebis Tether and Echo of the Last Run. Each has its own unlock: a boss, a trial count, Tomix versions, a relic, the Echo. Only Great Work needs Azoth.*
+
+**Built in 2.4.51:** the Alchemy page opens with the first win over the Primordial Alchemist (its arcana sit on the Chaos page until then). The Alchemist rival is in, with enemy versions of six alchemy arcana (AlchemyPorts.cs), including a new one, Projection.
+
+#### 1. Gate them behind Azoth? Recommendation: no. Gate their Rubedo forms instead.
+- **Why not gate the arcana:**
+  - Azoth is the deepest post-game fight: Rubedo, the Mirror, Pure arcana everywhere. Gating all nine there means most players never see the Alchemy page.
+  - Several unlocks are the reward for a specific fight (Citrinitas, the Rebis, the Homunculus, the Echo). They lose that meaning if they all wait for Azoth.
+- **What fits the lore better:**
+  - **The page (built in 2.4.51):** the Alchemy page appears once you first beat the Primordial Alchemist ("you learned alchemy from the one who invented it"). Before that, its arcana are filed on the Chaos page.
+  - **Each arcana:** keeps its own unlock.
+  - **Rubedo forms (M):** beating Azoth unlocks a crimson-and-gold upgrade for every Alchemy arcana, chosen at Tomix like a version. It's stronger, and it adds one rule, listed per arcana below. This is the "only after the Philosopher" layer, and the Philosopher's phase previews it (part 4).
+- **Rubedo forms, one line each:**
+  - **Transmutation Circle:** your hits inside it are also Pure (they strike each enemy's weakness).
+  - **Element Theft:** the stolen element also becomes a resistance for you while it lasts.
+  - **Great Work:** each element's burst leaves its status field on the floor.
+  - **Distillation Flask:** the flask splits into three smaller flasks on landing.
+  - **Homunculus Mimic:** the hand's copies inherit your infusions and Pure.
+  - **Decomposition:** an enemy it kills drops an essence (part 3) or a gold shower.
+  - **Citrine Absorption:** absorbed projectiles come back as gold orbs in their original element.
+  - **Rebis Tether:** linked enemies also share statuses.
+  - **Echo of the Last Run:** the Echo uses your last run's signature once.
+
+#### 2. A visual boost for Pure versions (S–M). Recommendation: yes, cheap with AlchemyArt.
+Pure versions today: a white recolour, cycling element accents, an aura while casting. Add pixel alchemy that only Pure versions have:
+- **Cast:**
+  - A small one-ring circle (AlchemyArt.Circle, Node design, about 0.5 units) flashes under you.
+  - Its centre glyph is the element the arcana last exploited, so you can read what it's adapting to.
+- **Hit:**
+  - That element's glyph pops over the enemy for a moment.
+  - Pixel sparks in that element's palette (AlchemyArt.Motes with Of(element)).
+  - Weak hits (multiplier above 1) also get a short crack line, like the game's crit feedback.
+- **Projectiles:** a faint white-gold mote trail, one mote every 0.08s at most.
+- **Signature:** a two-glyph circle for the target's two weakest elements, with an arc between them on the hit.
+- **Rubedo (the Philosopher's Robe):**
+  - All of the above in crimson and gold (AlchemyArt's Rubedo palette, already the default).
+  - Plus a rare "Stone" glint: a 4-point star on about one hit in five.
+- **Performance:**
+  - At most one cast circle per cast and three hit pops per second.
+  - Nothing at all while more than about 40 AlchemyArt effects are alive (Steam Deck).
+
+#### 3. More ideas for the Alchemy element
+**What Alchemy means as an element (the design rule):**
+- Every Alchemy arcana **transmutes** something you can see change: the floor into a weapon, an enemy into gold, their attacks into yours, two elements into one.
+- And it's **flashy**: each has one showpiece moment drawn in pixel art (AlchemyArt), where the change happens on screen. The circle always draws itself first: that's the warning on the enemy side, and the wind-up on yours.
+
+**Built in 2.4.52 (ExpansionWave4.cs, TransmuteArt.cs):** Projection, Chrysopoeia, Stone Fist, Conjunction, Sublimation, the Red Lion, and Tria Prima. Tria Prima took Reversal Circle's place: Reversal was too close to Ice Bulwark (reflects projectiles) and Citrine Absorption (absorbs them).
+- **Tria Prima:** salt, sulphur and mercury orbit you, freezing, burning and slowing what they touch, then form a triangle and detonate.
+
+The designs below were the brief.
+
+**New arcana (2.4.51 rework: transmutation first, each with its showpiece):**
+- **Projection (M; enemy version built for the Alchemist rival):**
+  - **Transmutes** enemies into gold.
+  - The Stone's dust thrown in a widening cone. Enemies hit are gilded for about 2s: gold, slowed, taking +20% damage. One that dies gilded bursts into coins (the game's gold drop).
+  - **Showpiece:** a glint sweeps down each gilded sprite.
+  - **Signature:** a coin-shaped array slams down. Everything in it is a gold statue for 1.5s, then shatters into coins.
+- **Chrysopoeia (M, cast twice):**
+  - **Transmutes** lead into gold, in two claps.
+  - The first cast turns enemies in a circle to lead: grey, heavy, slowed.
+  - Casting again within 3s turns the lead into gold: each leaded enemy bursts in a gold nova, chaining from one to the next.
+  - **Showpiece:** grey creeping up the sprites, then the chain of gold flashes.
+- **Stone Fist (M):**
+  - **Transmutes** the floor into a weapon (the classic hands-to-the-ground clap).
+  - A giant pixel stone hand rises out of a circle where you aim and slams down; the floor cracks into a line of spikes from the impact.
+  - **Signature:** two hands rise on either side of the target and clap together.
+- **Reversal Circle (M):**
+  - **Transmutes** enemy attacks into yours.
+  - A circle at your feet for 3s. Enemy projectiles that cross it stop mid-air, flash white, take the element of your strongest arcana, and fly back.
+  - **Showpiece:** the projectiles hanging in a ring of arcs, recolouring, then launching together.
+- **Conjunction (M):**
+  - **Transmutes** your last two elements into one.
+  - A beam of two element colours braided in a helix, hitting with both statuses.
+  - **Signature:** a third strand in your third element.
+- **The Red Lion (L, a summon):**
+  - **Transmutes** your fire into a beast (the Red Lion is sulphur, in alchemy).
+  - A crimson lion drawn in flame arcs leaps along a line of three circles, mauling what's in each, and roars a fire field where it lands.
+- **Sublimation (M, a dash):**
+  - **Transmutes** you into vapour.
+  - You turn to white mist (invulnerable, passing through enemies) and re-form further on. Enemies you passed through take the status of your last element.
+  - **Signature:** the mist rains that element behind you.
+- **The Four Colours (L, a signature-only showpiece):**
+  - Each cast advances a stage for the run: Nigredo (black: decay, slow), Albedo (white: cleanse and a small heal), Citrinitas (yellow: gold orbs), Rubedo (red: a large crimson blast).
+  - The stage resets at the start of each run.
+- **Smaller ones:**
+  - **Prima Materia (S, a basic):** a white-gold stream in the element of your last arcana.
+  - **Alkahest (M):** a solvent beam that strips shields and armour.
+  - **Athanor (M):** a furnace your hits feed; it releases one blast per element fed.
+
+**Systems:**
+- **Essences (L):**
+  - Elemental enemies you kill sometimes drop an essence of their element: a small orb, shown as pips by your HUD, holding up to 6.
+  - Alchemy arcana can spend them for a stronger cast (Distillation uses your essences instead of your build's elements; Great Work bursts once per essence).
+  - This gives Alchemy a resource of its own. It's the biggest of these ideas, and the most "alchemist".
+- **Alchemist's Journal (S, already in the backlog):** a page per Alchemy arcana with a line of lore, its unlock hint, and its Rubedo form once known.
+- **Relic set (S):** carrying two or more of the alchemy relics (Catalyst, Mercury Vial, Retort, Salt of Saturn, Sal Ammoniac) gives Alchemy arcana −15% cooldowns.
+- **The Alchemist rival (built in 2.4.51):**
+  - **When:** once the page is open, a Medium or Hard rival portal sometimes holds an adept who read the Alchemist's notes (config `RivalWizards.AlchemistRivalChance`, 0.1; test key Alt+M).
+  - **Look:** a white-and-crimson robe with the philosopher's stone on its back.
+  - **Kit:** Projection and the Great Work (its signature) always, plus two of Decomposition, Transmutation Circle, Distillation Flask and Citrine Absorption.
+  - **Prize:** a chest and an Alchemy arcana you've unlocked.
+  - **Next:** beating it could teach Projection as a player arcana.
+
+#### 4. Groundwork for an Azoth phase that only uses Alchemy arcana
+**The blocker:** every Alchemy arcana is written for the player.
+- Its cast takes a `Player`.
+- It finds targets with X.Around / X.Nearest, which return enemies.
+- It deals damage through AlchemicalArcana.Hit(p, …), owned by the player.
+
+**Steps 1 and 2: done in 2.4.51, as separate enemy ports.** Rather than rewriting the player's versions, AlchemyPorts.cs rebuilds them for enemies (the way ArcanosArts rebuilds Arcanos' arcana). Rivals, allies and bosses cast them through the shared cast state; their hits go through EnemyArcana.ReOwn, so an ally's land on enemies.
+- **Ported:** Projection, Decomposition, Transmutation Circle, Distillation Flask, Citrine Absorption, Great Work.
+- **Their tells:**
+  - Decomposition follows you for about 1s, then locks for 0.45s before breaking.
+  - Great Work's six nodes burst in turn, with gaps to step through; its heart bursts last.
+  - Transmutation Circle traces for 0.8s before the floor turns.
+  - Flasks land on small circles drawn during their flight.
+  - Citrine Absorption shows its gold circle while it eats your projectiles.
+- **Still to port for the full phase:** Element Theft (sealing one of your arcana), the Homunculus copies with a Rebis tether, and Echo of the Last Run fighting for Azoth.
+
+**Step 3: the Magnum Opus phase (M).**
+- **When:** between Solve (50%) and Coagula (20%), at 35%. Azoth stops, draws a giant array across the arena (AlchemyArt, Hexad design) and says something like *"Let me show you the Work itself."*
+- **Its rotation**, in the four colours:
+  - **Nigredo:** Decomposition marks on you, and Element Theft, which seals one of your arcana for 4s ("it stole your Fire").
+  - **Albedo:** Transmutation Circles that turn a third of the floor into an element field. Citrine Absorption punishes projectile spam: it eats them and throws back gold orbs.
+  - **Citrinitas:** Homunculus copies of Azoth, Rebis-tethered to it. Damage to a copy is shared with Azoth; kill the copies to break the tether.
+  - **Rubedo:** a Great Work finale, then Echo of the Last Run: your own last run's wizard, fighting *for Azoth*.
+- **After that:** Coagula as today.
+- **Reward:** the first win with the phase unlocks the Rubedo forms (part 1), so the fight teaches what you're about to get.
+
+**Step 4: polish.**
+- Phase title cards ("Azoth: Nigredo"…).
+- A League board record.
+- The Alchemist rival (part 3) already uses the same enemy versions.
+
+**Suggested order (after 2.4.51):**
+1. Pure visual boost: small, standalone, ships fast.
+2. The Magnum Opus phase, on the ports that exist (plus Element Theft).
+3. Projection as a player arcana, taught by the Alchemist rival.
+4. Rubedo forms.
+5. More new arcana (Stone Fist and Chrysopoeia first: the flashiest transmutations), and essences.
+
+### Gilded arcana ✅ built in 2.4.56 💬
+*All ten arcana and the three relics below are in (Midas Touch and Auric Cleaver as basics, Quicksilver Lance and Mint Step as dashes). Written for 2.4.55. Aurification today: the gold arcana's hits (and any arcana gilded at Tomix) turn an enemy silver at 3 stacks and gold at 6. A gold enemy that's frozen or a statue is brittle: the next hit shatters it for double damage, and triple gold on a kill.*
+
+**Arcana that build stacks fast:**
+- **Midas Touch (a basic):** a gold-gloved three-hit combo. Each hit adds 2 stacks, and the third shatters a brittle enemy.
+- **Gold Leaf Storm:** a whirl of gold leaf orbits you. Every leaf that touches an enemy is a stack.
+- **Crucible:** a pool of molten gold. Enemies inside gain stacks every second, and a gold enemy that walks out hardens into a statue.
+
+**Arcana that make enemies brittle (hold gold enemies still):**
+- **Golden Cage:** gold bars rise round a zone and trap the enemies inside. A caged gold enemy counts as frozen.
+- **Quicksilver Lance (a dash):** you pass through enemies, leaving 3 stacks on each. Gold ones are flash-frozen.
+
+**Arcana that cash in gold enemies:**
+- **Philosopher's Hoard:** every gold enemy on screen collapses into coins at once, and the damage grows with how many there are.
+- **Electrum Arc:** electrum is gold and silver alloyed. A shatter arcs lightning to every silver and gold enemy nearby, spreading stacks.
+- **Golden Rain (signature-heavy):** ingots fall over an area, each adding stacks. They shatter brittle enemies in a chain.
+- **Auric Cleaver:** a curved gold blade that boomerangs, shattering brittle enemies along its path and refreshing stacks.
+
+**Relics:**
+- **Gold Leaf:** silver at 2 stacks and gold at 5.
+- **Electrum Coil:** every shatter also bursts the nearest gold enemy.
+- **Touchstone:** gilded arcana also gain +10% damage on silver enemies.
+
+**Synergies already working:** ice arcana freeze gold enemies into brittle ones, Tria Prima's salt included. Projection's coin and the Aurum Fist's giant slam make statues.
+
+### Far future: necromancy 💬
+*Superseded by the full plan in [EXPANSION_PLAN.md](EXPANSION_PLAN.md) (2.4.58): custom stages (the Athanor Works, the Ossuary), the 28-arcana Nigredo school with Doom, Corpse Bursts and Revenants, and custom Council art. The notes below are the first sketch.*
+
+**The bridge into the mod:** Nigredo, the blackening. In alchemy, death and putrefaction come before every rebirth, so necromancy can come in as the dark first stage of the Great Work.
+
+**What the existing tools already allow:**
+- **Fallen enemies risen as allies:** XAllies and the minion setup handle allies. RecolorEngine twins give their sprites bone and ectoplasm palettes.
+- **Bone and soul effects:** AlchemyArt and TransmuteArt can draw them as pixel art.
+- **A Necromancer's robe:** RobeArt can repaint it.
+- **A Necromancer rival or boss:** built like the Alchemist rival.
+
+**Arcana ideas:**
+- **Raise Dead:** the last enemies to die stand back up as ghostly allies.
+- **Corpse Bloom:** corpses burst.
+- **Bone Lance.**
+- **Soul Harvest:** kills fill a soul gauge that empowers your next cast.
+- **Ossuary:** a summoned bone wall.
+
+**Ties to what exists:** the Homunculus and the Echo are already "life made by alchemy". A Nigredo page could sit beside Alchemy, opened by beating a Necromancer.
 ### Set aside ⏸
 - Variant stage hazards (stages are built around their own hazards).
 - An ailment bridge to WoL Arcanos (its ailments are tied to specific arcana, not elements).
@@ -378,6 +564,7 @@ Turning the hotkeys on also turns on **test mode**: nothing is saved this sessio
 | Alt+1 | Tournament (Alt+F9 does the same, but NVIDIA's recorder often takes it) |
 | Alt+2 | Team match (also Alt+F11) |
 | Alt+B | The Rebis |
+| Alt+M | An Alchemist rival (2.4.51) |
 | Alt+5 | A Hard portal that always holds an Archon |
 | Alt+F5 | A rematch |
 | Alt+F10 | The Echo of your last run |
@@ -406,7 +593,7 @@ Turning the hotkeys on also turns on **test mode**: nothing is saved this sessio
 | Key | What it does |
 |---|---|
 | Alt+0 | Pure pack: every equipped arcana Pure (signature too) |
-| Alt+A | Drop every new arcana (the Council arcana, Sura's, Azoth's Mirror, the Echoes) around you |
+| Alt+A | Drop every expansion arcana (the 22 from EXPANSION_COMPENDIUM.md) around you; Alt+R unlocks them in Tomi's book for the session |
 | Alt+L | Drop every infusion relic around you |
 | Alt+8 | Dual signature pack: a dual arcana of each element whose signature you own, as cards around you, with the meter full |
 | Alt+9 | Fill the signature meter |

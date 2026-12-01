@@ -9,7 +9,7 @@ namespace WolHybridBosses
     // Stage variants (v0.6.0): a regular stage that rolls a variant (ChaosStages.StageChance) is Chaos, Radiant or Prism.
     // Radiant and Prism are WoL Arcanos' "Fulgor" and "Prisma" elements: without Arcanos every variant is Chaos.
     // Everything that used to be "Chaos stage" reads its look, names, element and arcana from the variant here.
-    internal enum StageVariant { None, Chaos, Radiant, Prism, Infused, Pure } // v2.1.0: Infused (two elements merged, once the elements are unbound)
+    internal enum StageVariant { None, Chaos, Radiant, Prism, Infused, Pure, Necro, Athanor } // v2.4.81: Athanor // v2.1.0: Infused (two elements merged, once the elements are unbound)
 
     internal sealed class VariantInfo
     {
@@ -68,6 +68,8 @@ namespace WolHybridBosses
                 case StageVariant.Prism: return prism;
                 case StageVariant.Infused: return InfusedStages.InfoFor(InfusedStages.Current); // v2.1.0: this stage's pair
                 case StageVariant.Pure: return PureStages.Info; // v2.2.0
+                case StageVariant.Necro: return NecroStage.Info; // v2.4.69: the Ossuary
+                case StageVariant.Athanor: return AthanorStage.Info; // v2.4.81: the Athanor
                 default: return chaos;
             }
         }
@@ -85,16 +87,20 @@ namespace WolHybridBosses
 
         // Which variant a variant roll becomes: 50 / 35 / 15 by default (config), Chaos only without Arcanos.
         // v2.1.0: once the elements are unbound, Infused joins (its own share), with or without Arcanos.
-        internal static StageVariant Split(float r)
+        // v2.4.86: stage = a random variant stage (ChaosRun.VariantOf): Chaos is a tier of its own now, never a random stage.
+        internal static StageVariant Split(float r, bool stage = false)
         {
             bool arc = ArcanosBridge.Present, inf = InfusedStages.Unlocked;
-            float c = Mathf.Max(0f, Plugin.VariantChaosShare.Value);
-            float ra = arc ? Mathf.Max(0f, Plugin.VariantRadiantShare.Value) : 0f, p = arc ? Mathf.Max(0f, Plugin.VariantPrismShare.Value) : 0f;
+            float c = stage ? 0f : Mathf.Max(0f, Plugin.VariantChaosShare.Value);
+            float ra = arc && !stage ? Mathf.Max(0f, Plugin.VariantRadiantShare.Value) : 0f, p = arc && !stage ? Mathf.Max(0f, Plugin.VariantPrismShare.Value) : 0f; // v2.4.90: Radiance and Prism are tiers of their own now
             float i = inf ? Mathf.Max(0f, Plugin.VariantInfusedShare.Value) : 0f;
             float pu = Rubedo.Fused ? Mathf.Max(0f, Plugin.VariantPureShare.Value) : 0f; // v2.2.0: once the Work is complete
-            float total = c + ra + p + i + pu;
-            if (total <= 0f) return StageVariant.Chaos;
+            float ne = 0f; // v2.4.71: the Ossuary isn't a variant roll any more: it replaces one stage per run (ChaosRun.IsOssuary)
+            float total = c + ra + p + i + pu + ne;
+            if (total <= 0f) return stage ? StageVariant.None : StageVariant.Chaos;
             r *= total;
+            if (r < ne) return StageVariant.Necro;
+            r -= ne;
             if (r < c) return StageVariant.Chaos;
             if (r < c + ra) return StageVariant.Radiant;
             if (r < c + ra + p) return StageVariant.Prism;
@@ -131,13 +137,14 @@ namespace WolHybridBosses
         {
             if (v == StageVariant.Infused) return InfusedStages.CastPool(); // v2.1.0: both elements
             if (v == StageVariant.Pure) return PureStages.CastPool();        // v2.2.0: every element
+            if (v == StageVariant.Necro) return NecroStage.Pool();           // v2.4.69: the Necromancer's kit
+            if (v == StageVariant.Athanor) return AthanorStage.Pool();       // v2.4.81: the Alchemist's kit
             VariantInfo vi = Info(v);
             List<ArcanaDef> pool = ArcanaCatalog.PoolExact(vi.Prefix);
-            if (v != StageVariant.Chaos && pool.Count < 4)
-            {
-                if (v == StageVariant.Radiant) { pool.AddRange(ArcanaCatalog.Pool("Thunder")); pool.AddRange(ArcanaCatalog.Pool("Wind")); }
-                else foreach (string p in new[] { "Flame", "Frost", "Earth", "Wind", "Thunder" }) pool.AddRange(ArcanaCatalog.Pool(p));
-            }
+            // v2.4.91: Radiance and Prism draw on every element's arcana (with Arcanos', when it's installed); each cast
+            // becomes the stage's element and takes its look (Convert / Apply), as an infused arcana does
+            if (v == StageVariant.Radiant || v == StageVariant.Prism) foreach (string p in new[] { "Flame", "Frost", "Earth", "Wind", "Thunder" }) pool.AddRange(ArcanaCatalog.Pool(p));
+            else if (v != StageVariant.Chaos && pool.Count < 4) foreach (string p in new[] { "Flame", "Frost", "Earth", "Wind", "Thunder" }) pool.AddRange(ArcanaCatalog.Pool(p));
             if (noSummons) pool.RemoveAll(d => d.Family == ArcanaFamily.Minion || d.Family == ArcanaFamily.Seeker || d.Family == ArcanaFamily.Ward);
             return pool;
         }
@@ -177,6 +184,8 @@ namespace WolHybridBosses
             // Radiant enemy attacks keep their own damage element and take the Radiant look.
             // v0.6.3: Prism attacks do what Arcanos' Prism does: each is the next of the five base elements (per
             // caster), with that element's status. Converted once per attack info (pooled attacks are re-set up).
+            // v2.4.91: Radiance strikes as light: Thunder's damage and status (its look comes from the Radiant ramp)
+            if (v == StageVariant.Radiant) { Infusion.ConvertEnemyInfo(info, ElementType.Lightning); return; }
             if (v == StageVariant.Prism)
             {
                 PrismElement el;

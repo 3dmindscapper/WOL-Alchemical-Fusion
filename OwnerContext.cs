@@ -21,9 +21,15 @@ namespace WolHybridBosses
 
         internal static Enemy Current { get { return stack.Count > 0 ? stack[stack.Count - 1] : null; } }
 
+        // v2.4.38: an ally's arcana (Echo of the Last Run, the Homunculus' hand) already aim at the enemies: no swap.
+        static readonly List<bool> swaps = new List<bool>();
+        static bool IsAlly(Enemy o) { try { return o != null && GameController.allies != null && GameController.allies.Contains(o.gameObject); } catch (Exception) { return false; } }
+
         internal static void Enter(Enemy owner, bool swapTargets)
         {
+            if (swapTargets && IsAlly(owner)) swapTargets = false;
             stack.Add(owner);
+            swaps.Add(swapTargets);
             if (!swapTargets) return;
             if (swapDepth++ == 0) Swap();
         }
@@ -31,6 +37,7 @@ namespace WolHybridBosses
         internal static void Exit(bool swapTargets)
         {
             if (stack.Count > 0) stack.RemoveAt(stack.Count - 1);
+            if (swaps.Count > 0) { swapTargets = swaps[swaps.Count - 1]; swaps.RemoveAt(swaps.Count - 1); }
             if (!swapTargets) return;
             if (swapDepth > 0 && --swapDepth == 0) Swap();
         }

@@ -33,6 +33,7 @@ namespace WolHybridBosses
         public bool Castable = true;
         public bool Basic;           // a rival's basic attack: replaces its built-in "Attack", no spell gap, not AI-picked
         public ArcanosPort Port;     // v0.6.3: an Arcanos arcana rebuilt for enemies (ArcanosArts), not a prefab cast
+        public string AlchemyPort;   // v2.4.51: an Alchemy arcana rebuilt for enemies (AlchemyPorts), not a prefab cast
 
         public ArcanaDef(string element, string skillID, string prefabClass, Delivery delivery,
             float windup = 0.6f, float cooldown = 7f, float minRange = 0f, float maxRange = 9f, int priority = 5)
@@ -151,7 +152,9 @@ namespace WolHybridBosses
                 ArcanaDef d = d0.Scaled(cooldownMultiplier, windupMultiplier);
                 string name = "Arcana" + d.SkillID;
                 if (e.availableEnemySkillsDict != null && e.availableEnemySkillsDict.ContainsKey(name)) continue;
-                if (GetPrefab(d) == null) continue;
+                // v2.4.51: rebuilt arcana (Arcanos' ports, the alchemy ports) have no prefab of their own; this check had
+                // silently dropped Arcanos' ports from Radiant / Prism rivals
+                if (d.Port == ArcanosPort.None && d.AlchemyPort == null && GetPrefab(d) == null) continue;
                 OwnerContext.Ensure(d.SkillID); // v2.4.34: its objects get the ownership patches now (they're otherwise patched gradually at home)
                 try
                 {
@@ -227,9 +230,19 @@ namespace WolHybridBosses
             info.entity = owner;
             info.gameObject = owner.gameObject;
             if (enemyInfo != null && enemyInfo.targetNames != null) info.targetNames = new List<string>(enemyInfo.targetNames);
+            // v2.4.43: an allied caster (the Echo of the Last Run, the Homunculus' hand, Frost Familiars) casts as you: its
+            // attacks took the Contestant's enemy-side targets (you and your allies) and couldn't touch an enemy.
+            if (XAllies.Friendly(owner))
+            {
+                AttackInfo mine = CouncilEcho.PlayerTemplate();
+                info.targetNames = mine != null && mine.targetNames != null ? new List<string>(mine.targetNames) : new List<string> { "EnemyHurtBox", "DestructibleHurtBox" };
+                if (mine != null) { info.skillCategory = mine.skillCategory; info.showDamageNumber = mine.showDamageNumber; info.showDamageEffect = mine.showDamageEffect; }
+                Player you = Elites.Player0;
+                if (you != null) info.entity = you;
+            }
             if (reowned.Add(info))
             {
-                info.damage = Mathf.Max(1, Mathf.RoundToInt(info.damage * Plugin.ArcanaDamageMultiplier.Value * Rivals.DamageFor(owner)));
+                info.damage = Mathf.Max(1, Mathf.RoundToInt(info.damage * Plugin.ArcanaDamageMultiplier.Value * Rivals.DamageFor(owner) * XAllies.DamageFor(owner))); // v2.4.38: the Homunculus' hand is weaker
                 float crit, critDmg;
                 Rivals.CritFor(owner, out crit, out critDmg);
                 info.critHitChance += crit;

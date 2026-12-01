@@ -64,6 +64,7 @@ namespace WolHybridBosses
             try { RecolorEngine.RecolorBody(e, "Rubedo", false); } catch (Exception) { }
             WhiteAura.Attach(e.transform, e.spriteRenderer != null ? e.spriteRenderer.material : null, new Color(1.6f, 0.65f, 0.4f, 0.55f));
             if (e.GetComponent<PhilosopherFight>() == null) e.gameObject.AddComponent<PhilosopherFight>();
+            RobeArt.Dress(e, RobeArt.Philosopher); // v2.4.44: its own robe (crimson and gold, a crown)
             Plugin.Log.LogInfo("PHILOSOPHER ready: Rubedo body, aura, every attack an empowered Pure arcana");
         }
 

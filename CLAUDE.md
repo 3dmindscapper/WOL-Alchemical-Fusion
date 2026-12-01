@@ -1216,3 +1216,857 @@ Cloning the player GameObject and driving it from script failed:
   - `OwnerContext.Gradually()` (started by Plugin) patches one method per frame while !TomiInfusion.InRun and waits 1s per loop during runs.
   - `OwnerContext.Ensure(skillID)` patches a skill's classes synchronously (classesBySkill); it's called from EnemyArcana.Give (after GetPrefab) and ArcanaCaster.CastAll.
 - Pre returns at once when `ArcanaOwned.Live == 0` and the stack is empty. Live is counted by ArcanaOwned Awake / OnDestroy. The patched shared bases run Pre on every projectile, the player's included.
+
+## v2.4.35: expansion arcana, first wave (ExpansionArcana.cs)
+- `ExpansionArcana.Defs` (22) is appended to `AlchemicalArcana.All` (All = Join(CoreDefs(), ExpansionArcana.Defs)). IDs are "AlchemicalX<Name>". There's one XState subclass per arcana; X.Cast switches on the ID. def.CardRamp recolours the card art (Icon). Unlocks use `ExpansionProgress` counters ("elite.<Trait>" from EliteMark.OnDeath; "bestiary.<Fight>" from MinibossRunner.Gold when the boss died; "shade.wins" / "ouroboros.wins" from CouncilSpecialRunner; "rebis.wins"; "trials.cleared") plus League.RankIndex, InfusionUnlocks versions, Beaten / ghost / SuraBeatenAt, and Philosopher.Defeated. Count() announces newly unlocked arcana.
+- Systems reused:
+  - Hidden Council casts: Vacuum Burst (FireBoss "VacuumExplosion") and Pressure Wave (AirBoss "PressureWave").
+  - The AirBossVortex prefab with skillCategory "Player", skillID ours, initialGravityForce 2 (vanilla 2.5), a `PlayerVortex` tag (CouncilEchoNoPullPatch strips the player from its rbList), RecolorTree "Fire", and `CouncilPorts.FireTrailOn`.
+  - The ChaosBarrier with enabled = false (so its own code never breaks it); `Aegis` moves it and absorbs hits in ExpansionDamagePatch, then calls BreakShield via Traverse.
+  - Infusion.ForcedElement through `Stance.Force` (never over a running trial).
+  - Hit-time work (Overcharge arc, Rebis share) goes through the `Deferred` queue (next frame). Rebis shares carry the tether ID, so they don't recurse.
+  - ExpansionStancePatch (SetAttackInfo postfix, once per info) applies Calcination and Congelation. ExpansionDamagePatch (Health.TakeDamage) handles Aegis absorb, Overcharge ×1.8, Petrified ×1.3, LastElement and the Rebis share.
+- TestKeys Alt+A (DropAlchemy(true)) drops ExpansionArcana.Defs.
+
+## v2.4.36: real effects for the expansion arcana
+- Pooled effects the game spawns by name: AirWaveShockwave, ChaosGeiser, ChaosLightningBurst, EarthWaveEffect, FlameGeiser, FlameRing, FloorCrater(Small/Med/Large), FloorFlameBurstEffect, GenericSparkEmitter, GlassCircleBreakEffect, IceFloorBurst, IcicleBreakEffect, LightningAuraEffect, LightningChargeEffect, LightningHitEffect(Large), LightningStart, RockFormEffect, SnowEmitter, SparkleAura, SparkleEffect, SpinningAirBurst, WaterExplosion, WaterRingEffect, WindBurstEffect, WindBallSmallEffect, among others. AnimEffects: ChaosPortal, LightBeam, TeleportEffect, WaterBombExplosion. All ParticleSystemOverride fields are nullable, so `new ParticleSystemOverride()` keeps the effect's own colours. `X.Emit(name, at, tint)`, and `X.Effect(el, at)` maps elements to effects; X.Hit turns Fx.Explosion into Fx.None plus Effect.
+- Sky Javelin: `ThunderJavelin` (ChaosInst at the target; baseFlightTime, delayTime, landRadius, useSecondaryBurst, playAudio; `InitJavelin("Player", skillID, level, isUltimate, startHeight, endHeight, target)`). Its landing calls LightningBurst.CreateBurst with that skill info.
+- Atlas' Leap: the player's `throwScript` (ThrownItem): useCalculatedValues false, baseFlightTime, throwHeight, isFallingThreshold, then `ThrowToTargetVector(target)` (BaseJumpState's recipe; Flame Leap uses range 6, time 0.4, height 2.25, balance 0.625). The values are restored afterwards. The sprite goes on sorting layer "UI" while airborne, TogglePreventFallCollider is on, and the pose is the internal Player.GSlamAnimStr (read by Traverse) through Chaos.AnimatorExtensions.AnimationExtension.PlayDirectional(anim, name, -1, 0).
+
+## v2.4.37: stuck book, Alchemy element, expansion wave 2 (ExpansionWave2.cs)
+- **Stuck book:** SpellBookUI.LoadEleSkillDict fills eleIndexDict / eleSpellDict / eleOverdriveDict only for Fire 0, Water 1, Air 2, Lightning 3, Earth 4 and Chaos 6, then indexes `eleOverdriveDict[skill.element]`. A mod arcana with any other vanilla element (Ice 7, Neutral 5...) throws, and the book is left half-open. Congelation was Ice, now Water. Never give an arcana a vanilla element outside those six; use a LegendAPI-registered element instead.
+- **Alchemy element:** `AlchemyElement.Register()` (from AlchemicalArcana.TryRegister, before the skills) calls `LegendAPI.Elements.Register(new ElementInfo { name, color, weakTo, isSubElement, impactAudioID })` and sets def.Alchemy (the Members set). Alchemy defs get Element = the registered value. EnsureElementKeys adds it to Player.elementSkillDict. `SetIcon()` (from Plugin once the bundles are in) sets icon / iconInk in LegendAPI.Elements.eleDict (icons/AlchemyElement.png, else the Babylon Scales card recoloured onto "Pure").
+- **Wave 2 (19):** ExpansionWave2.Defs(), appended through ExpansionArcana.Defs = Join(Wave1(), ExpansionWave2.Defs()). X.Cast's default case goes to X2.Cast.
+  - New game objects: MeteorStrike (ChaosInst, Initialize(pos, sig, false), its `attack` field via Traverse then SetAttackInfo("Player", id)); ThrownCoffinBlock (attack.SetAttackInfo, baseFlightTime, paletteIndexOverride, ThrowToTargetVector, targetPosition); PickupItem (Gold, HealthPowerup).
+  - Hidden casts: IceBoss "WaterBarrage", FinalBoss "FinalBossChaosGrab", LightningBoss ThunderDrum + ShockNet together.
+  - Allies: `XAllies.Spawn` (a Contestant made friendly as Azoth's Mirror is).
+  - `CouncilPorts.FireArcsFrom` (fan under any ID). `X.Leap(p, null, ...)` jumps without hits.
+  - XMimicPatch (Player.SkillState.ExecuteSkill postfix).
+- **Icons:** a card with no art comes back as IconManager's placeholder (`GetSkillIcon("HybridBossesNoSuchSkill")`); Icon() then uses ElementCard(d). ICONS.md lists every icon file name and ships as icons/ICONS.md in the zip (the icons folder sits next to the DLL).
+- **Version bumps:** replace only `public const string Version = "x"` and manifest "version_number". The old blanket Replace rewrote version numbers in comments.
+- New counter: "echo.faced" (RivalEvent, where FoughtThisRun = true).
+
+## v2.4.38: allies cast arcana; mimic; pillars; code-drawn cards
+- **No Alchemy page:** LegendAPI files a custom element's skills into the book dictionaries (the LoadEleSkillDict hook b__1_25) but draws no front-page row or card tab. WoL Arcanos draws its own two in `WolArcanos.LibroElementos`: AmpliarPagina adds SBElementPageUI rows (eleIconDict, eleIconSelDict, eleTextDict, eleCounterDict, eleNewDict, eleTrans, with children ElementIcon / ElementSelIcon / ElementText / ElementCounter / NewMarker); AmpliarPestanas adds SBCardInfoPageUI tabs (eleTabs, eleSelTabs, eleTabDict, eleTabSelDict, eleNewTabDict, eleNewTabMarkers); AntesDeElegir handles element selection. It iterates only ElementosNuevos.Todos. `AlchemyElement.PageReady = false`: no registration, the Alchemy defs keep Chaos, and def.Alchemy only drives the DualTwin Pure / Rubedo art. An own page needs the same row and tab cloning.
+- **Ally arcana:** OwnerContext.Enter doesn't swap targets for owners in GameController.allies; a parallel `swaps` stack keeps Exit balanced. An ally's arcana are re-owned with its "EnemyOnly" targets (enemies). `XAllies.DamageFor` (0.5 for the Homunculus' hand) multiplies into EnemyArcana.ReOwn. XAllySpellsPatch rewrites Tornado, SwordThrow, Fireball and Blizzard to Chase for XAllies.Marked.
+- **Echo of the Last Run:** EchoRecorder.Last ?? Snapshot(); EchoRival.Def over r.Standard plus r.Basic; EnemyArcana.Give(ally, defs, 1.2).
+- **Homunculus Mimic:** an FSM.ChangeState postfix on the player's fsm (state name = skillID in p.skillsDict, not basic or dash) runs `ArcanaCaster.CastAll(hand, ArcanaCatalog.Get(id), aim, origin, false)` 0.35s later. The hand is an invisible, invulnerable, AI-disabled Contestant ally glued to the player. Non-castable arcana fall back to an element burst. The old ExecuteSkill patch is removed (SkillState.ExecuteSkill is shared with boss states).
+- **Wall Wave:** EarthPillar (ChaosInst; useWarnAnim, playAudio, autoDestroy, destroyDelay, spawnExplosionOnDestroy; attackBox.SetAttackInfo("Player", id)), with player IgnoreCollision each physics step for 3.2s.
+- **Hive Brood:** the BlobMini prefab sprite and palette material (row 6 = Earth) as a hopping slime (`XLooks`, using Enemy.enemyPrefabPaths).
+- **Cards:** `AlchemicalIcons.OnCard(basis, ramp, sprite, material, paletteRow, copies, name)` through def.IconFn (Coffin Volley: ThrownCoffinBlock; Hive Brood: blob; Wall Wave: 3 EarthPillars).
+- Thunder Duet removed (its state class and X2 case remain, unused).
+
+## v2.4.39: the Alchemy page through WoL Arcanos (AlchemyBook.cs)
+- WolArcanos.ElementosNuevos holds `Todos` (a static ElementType[] in the "<Todos>k__BackingField" backing field). Everything that lists Arcanos' elements in the book loops over it: LibroElementos.AmpliarPagina (SBElementPageUI rows cloned as children named by element), AmpliarPestanas (card-view tabs), AjustarIconos (mini icons), CentrosDeFilas / Ampliar (layout), and AntesDeElegir (selection: index < 6 -> Globals.IntToElement, else Todos[index - 6]). Elsewhere only EsNuevo and Viento.AlGolpear read it.
+- When Arcanos is present, `AlchemyElement.Register` (our Awake; Arcanos, a soft dependency, has already registered) registers Alchemy with LegendAPI and `AlchemyBook.AddToArcanos` appends it to Todos, which sets PageReady. (v2.4.40: without Arcanos the element registers anyway and AlchemyPage draws the page.)
+- `AlchemyBook.Patch` (manual, after PatchAll) adds prefixes on ElementosNuevos.Icono(ElementType, Uso{Color, Tinta, Lista, ListaElegido, Mini}) (through object[] __args), Nombre and NombreVisible ("Alchemy"), and TonosPestana (Color32[3]: gold, crimson, dark crimson). Icons: icons/AlchemyElement_<Use>.png, then AlchemyElement.png, else `Glyph`: the philosopher's stone drawn in the same use's Prism icon's size, pivot and dominant ink (gold and crimson for Color, circle plus dot for Mini). LegendAPI's ElementInfo.icon gets AlchemyBook.PageIcon() in SetIcon.
+- Unchecked: Arcanos' layout with three extra rows (CentrosDeFilas / Ampliar scale with Todos.Length, but untested).
+
+## v2.4.40: the Alchemy page without Arcanos (AlchemyPage in AlchemyBook.cs)
+- User rule: **no hard dependencies on other content mods** (LegendAPI, a library, stays the one required mod). AlchemyElement.Register now always registers with LegendAPI; PageReady = Arcanos ? AddToArcanos : true. AlchemyBook.Patch: Arcanos present -> its prefixes; absent -> AlchemyPage.Patch.
+- **The vanilla page (IL):** SBElementPageUI.Awake finds eleTrans = "Elements" and selectionBGTrans = "Elements/SelectionBG", then InitElementIcons (new eleIconDict / eleIconSelDict from "<El>/ElementIcon", "<El>/ElementSelIcon") and InitElementTxt (eleTextDict / eleCounterDict / eleNewDict from "<El>/ElementText", "/ElementCounter", "/NewMarker"). SetElementEntries loops eleIconSelDict, indexing eleTextDict and eleCounterDict by the same key, and moves selectionBGTrans to the selected icon's parent. SetElementCounts loops eleCounterDict with Player.elementSkillDict[key] and NewSpellManager.GetUnlockCount(key) -> eleNewDict[key]. HandleElementSelection: Up (5+i)%6, Down (i+1)%6, else return without PostHandleSelection. Only it writes currentElementIndex / currentElement.
+- **Card view (IL):** InitElementalTabs makes new eleTabDict (eleTabs.Find(name)), eleTabSelDict (eleSelTabs) and eleNewTabDict (eleNewTabMarkers' Image) for the six. UpdateTabs(ElementType, SpellBookUI.SkillEquipType) loops eleTabSelDict, SetActive(key == element), and indexes eleNewTabDict[key] with GetUnlockCount(type, key): a tab without a marker threw.
+- **LegendAPI** already extends NewSpellHandler.elementUnlockCount (the vanilla ctor/Reset fill only the six) and the mini icons (InitMiniElementIndicator).
+- **AlchemyPage:** postfixes on InitElementIcons / InitElementTxt find-or-clone the Chaos row as "Alchemy" (cloned once; the six rows respaced evenly over their old span with Alchemy 7th along the layout axis) and add its entries (text, counter and marker only as a set); SetElementEntries postfix keeps the label "Alchemy" (upper-case if Chaos' is), and a localiser component on the clone is destroyed. HandleElementSelection prefix: the same logic over 7 (index 6 = Alchemy). InitElementalTabs postfix: find-or-clone the Chaos tab / selected tab / marker one step past the last; UpdateTabs prefix: the same loop with TryGetValue. InitMiniElementIndicator postfix (Priority.Last): Alchemy's mini sprite = AlchemyElement_Mini.png or Glyph(Chaos mini, coloured, mini).
+- **Icons:** row Tinta / Color, tab Lista / ListaElegido, mini Mini (PNG overrides first). Glyph on the clone's smallest image; a lone tab image is DualTwin(Pure, Rubedo) instead (keeps its shape).
+- **Test mode** logs the clone's parts once ("ARCANA Alchemy row parts" / "tab parts": child names, positions, sprite names and sizes), for fixing the layout if it overlaps.
+- Unchecked in game: row spacing (7 in the span of 6), the tab position one step past the last, the tab art.
+
+## v2.4.41: pixel-art alchemy (AlchemyArt.cs)
+- User request: the alchemical arcana should look like alchemy in the anime style the user named. Design rule: an original take (generic transmutation arrays, public-domain alchemical symbols); no copied arrays or character signatures.
+- **AlchemyArt** draws everything into textures at the player sprite's pixelsPerUnit (fallback 16), point-filtered, cached per design / radius / palette. Floor art goes on the "Shadow" sorting layer (order 40+; ShockNova's floor trail uses it); air arcs and motes go on the player's layer +30. Effects are children of an "HB_AlchemyArt" root in the scene (dies with it). `AlchemyArt.Tick()` runs first thing in Plugin.Update.
+- **Arrays** (`AlchemyArt.Circle(Design, at, radius, secs, palette, follow, bright, arcRate, glyph)`): the Canvas keeps a per-pixel trace time (midpoint rings traced clockwise from the top, Bresenham lines, polygons/stars edge by edge, 7x7 glyphs). Frames: n trace (7 if R >= 28px, else 4; 0.045s each; the newest part is white), lit (light lines plus a checker halo in dark), pulse (core lines, mid halo, dithered second halo, sparse deep fill at alpha 170), and 4 Bayer-dither dissolve frames (0.05s). No halo in a one-pixel gap between lines (Squeezed). Double rings only at R >= 26. Idle: pulse every 0.9s (0.3s while `bright`), and rim arcs at arcRate.
+- **Designs:** Hexad (Transmutation Circle), Siphon (Element Theft), Squared (Great Work: circle, square, circle, triangle, circle, four element glyphs), Alembic (Flask), Vessel (Homunculus), Node (small ring plus a glyph; GlyphOf(element)).
+- **Arcs:** per palette, one 400x400 atlas of 96 cells (16 directions x lengths 9/16/26 x 2 variants): zigzag (segments of L/4, jitter up to 3px), optional fork, white core with a mid halo (fork: light with a dark halo); pivot at the start pixel, end offset stored. A bolt lives 0.07s and turns to its mid colour halfway. `Chain(a, b)` lays bolts end to end, re-aimed each step. Also Motes (1-2px, stepping core, light, mid, dark), Stream (motes homing on a transform), Ripple (a widening ring), Clap (ripple plus three bursts of arcs plus motes), Nova (three waves of 16 chains), After(seconds, action).
+- **Palettes** (deep, dark, mid, light, core): Rubedo (default) and Azure via the config `Arcana.AlchemyColour`; `Of(element)` derives one from Infusion.ColorOf.
+- **Preview outside the game:** `tools/alchemy_preview.ps1 -Out <folder> [-Palette Azure] [-Scale 3]` compiles every `#region pure` block of AlchemyArt.cs with small Vector2/Color32/Mathf shims and writes PNG sheets (arrays' frames, the arc atlas). Keep the pixel code inside those regions free of Unity objects.
+- **Wiring:** Circle (Clap, Hexad with bright = player inside, motes while inside; the game's casting circle only as a fallback), Theft (now a coroutine: Siphon under the target and sig targets, 4 chain flickers 0.06s apart, then the hit, Stream, Stolen crackles every 0.3s), GreatWork (Squared at the cast point, 0.3s draw, Node plus chain per element hit, hits now around the fixed cast point; sig Nova), Flask (Alembic, nodes per build element at 0.2s, chains into the middle at 0.5s), Homunculus (Clap plus Vessel on Open, Glow crackle at the hand, a Node plus chain on each Copy).
+- Unchecked in game: layer order against floor decals, the size on screen, performance with many arcs on the Steam Deck (caps: 260 bolts, 220 motes).
+
+## v2.4.42: hand-placed icons, three new arcana (AlchemyIconArt.cs, ExpansionWave3.cs)
+- The game's arcana icons are 16x16 at 16 px/unit: Sprite "UseCircleBurner" in the core bundle has m_Rect 208,240 16x16. The core bundle (StreamingAssets/core, UnityFS 5.6.7f1) stores its data uncompressed. The Skills Texture2D (256x256 RGBA32) starts 72 bytes after its name record (at file offset 263229951 in this build). Palettes sampled from it are in AlchemyIconArt.Ramps.
+- **AlchemyIconArt:** 16-row ASCII maps ('.' clear, '0'-'4' main ramp, 'A'-'E' second, 'a'-'e' third, w/k/g/G/h) or Paint delegates. AlchemicalArcana.Icon tries IconOverride, then AlchemyIconArt.Get, then IconFn, then the card. `tools/icon_preview.ps1 -Out <dir> [-GameSheet skills_rgba.bin]` renders a labelled sheet.
+- **ExpansionWave3:** Ground Transmutation (AlchemyArt.Spike flipbooks), Spark Line, and Decomposition (Design.Sunder; an Alchemy member). Routed through X2.Cast's default case to X3.Cast.
+
+## v2.4.43: allied casters, the mimic's hand, rebuilt Ember Wings / Flask / Aegis
+- **Allies:** EnemyArcana.ReOwn gives an XAllies.Friendly owner (Marked or weak) CouncilEcho.PlayerTemplate()'s targetNames, skillCategory and number flags, with entity = player. Before, the Contestant's template targets were "AllyHurtBox, DestructibleHurtBox, FFAHurtBox" (log), so ally arcana only hit the player.
+- **XAllies.Drive** casts the given defs at the nearest enemy (the team AI aimed them at the player). PoolFor(prefix, n) returns castable defs; PrefixOf(element) maps elements to prefixes. Echo: castable defs topped up to 4 from its prefix pool. Familiar: Marked, RecolorBody onto the Ice ramp, Frost pool.
+- **XMimic:** the visible hand reuses AlchemyIconArt's Homunculus sprite: behind the shoulder away from facing, bobbing, flashing on cast. The invisible caster rides it. CopyOf(skill) is the same def if castable, else a hashed pick from its element's pool. The caster is spawned for 600s and destroyed by Follow when the mimic ends.
+- **AlchemicalIcons.Decode:** a palette sprite to a plain sprite (palette row, or an ElementRamps fallback; "Slime" ramp added). Used for Hive Brood's slimes and Coffin Volley's icon (XLooks.Plain).
+- **AlchemyArt additions:** BuildTornadoStrip (34x52x8), BuildBubbleStrip (9 levels x 6 turns), procedural wings (WingLift 8.5/4/-2.5/4, 15 px per wing, a 4 px gap), a feather, Loop() (a follower flipbook, y-sorted on the player's layer), and the Flame palette.
+- **Aegis:** Health.shieldStat gets an Override mod "HB_Aegis", plus CurrentShieldValue (the HUD's playerShieldBar reads ShieldPercentage). If the value doesn't take, it falls back to the damage-hook absorb (Aegis.Fallback). The bubble level is shield / start.
+- **X.Flourish(id, p):** every expansion signature opens with a Clap, a Hexad (r 2.2), a Nova, motes and a shake, in its palette (Main for alchemy, Flame for Fire, else Of(element)).
+- Unchecked in game: everything in 2.4.42 and 2.4.43.
+
+## v2.4.44: custom robes by repainting the wizard sheet (RobeArt.cs)
+- **The wizard sheet:** "NewWizard" is 1024x1024 RGBA32, palette-indexed: the grey level (R) is one of 28 slots (value = slot*256/28 + 4). Slot 27 (255,0,0,255) is the opaque red background, made clear by the palette. "WizardPalette" is 56x64: 2 columns per slot, a row per robe colour (outfitColorIndex).
+- **Slots:** 1-2 skin, 3-6 leather (boots, belt), 7-8 tunic, 9-11 trousers, 12-19 robe shades light to dark, 20-21 the gold belt, 22-23 light details and the eye glint, 24 the face's shadow, 25 the eyes, 26 dark.
+- **Finding textures:** both were found by scanning the core bundle for Texture2D headers (w, h, w*h*4, format 4) right after a length-prefixed name. The data sits 60 bytes after the width field. Extracted copies live in the scratchpad (game_icons/*.bin).
+- **RobeArt.Repaint (pure):** works in slots: a split (robe shade (s-12)/2 onto 12-15 left of the figure's centroid, 16-19 right; mirrored for Luna), a rim (robe next to slots 1, 2 or 24), a hem (robe with clear below), an emblem at the robe centroid (only where 85% of it lands on robe: the back), and a crown or halo above the top row, centred on the top 3 rows. It adds 6 clear rows on top. Clear pixels are written (255,0,0,0) so they vanish whatever the shader does with alpha.
+- **RobeWearer (on the boss):** its palette is the look's row on every row, sized like the material's _Palette. Enforce re-applies it each frame; the Alchemist doesn't, so its true form can swap palettes. In LateUpdate it swaps sr.sprite for a cached repainted frame (Sprite.Create FullRect, pivot = sprite.pivot over the padded height). Sheet pixels come from IntroUI.ReadAll (a linear blit, exact values), cached per texture.
+- **Dressed:** WhiteAlchemist.Setup (Alchemist), Philosopher.Setup (Philosopher), Rebis.Bind (Sol = a, Luna = b, via ForElement: slots 7, 8, 23 from the element colour).
+- **Preview:** `tools/robe_preview.ps1 -Sheet NewWizard.bin -Palette WizardPalette.bin -Out <dir>` cuts frames from bands of the sheet and renders the original (row 40) and the four looks.
+- Unchecked in game: whether a body has more than one palette renderer, frames the cutter never saw (deaths, special poses), and how the true form interacts.
+
+## v2.4.45: ally aim, decoded enemy sprites, dragon wings, the beam
+- **ArcanaCaster.CastAll(caster, def, DIR, origin, ...)** takes a direction. XMimic.Copy and XAllies.Drive had passed the enemy's position. Cast() also aims through TargetOf(caster), which fell back to NearestPlayer. TargetOf now returns the nearest enemy for an XAllies.Friendly caster.
+- **Drive:** blinks the ally 2.5 units from the nearest enemy when it is more than 7 away (every 2.5s at most). XMimic logs "X mimic: <skill> copied as <def>" in test mode.
+- **Enemy palettes:** blobs and the coffin keep palette-indexed sprites (R = slot). Their palettes are *ColorIndex textures: BlobColorIndex 22x18 (11 slots; slots 1-3 white at alpha 30-62, the glossy highlights; 4-9 dark goo; row 0 = mini blob), CoffinKnightColorIndex 108x18 (row 0 = dark slate with a green skull).
+- **Decode:** keeps the palette's alpha. When the material has none it loads the palette by path (ChaosBundle.Get<Texture2D>("Assets/Sprites/Enemies/<Name>ColorIndex.png"); bundle paths are lowercase in the container, and lookup ignores case). square pads an icon.
+- **Wings:** WingPose (wrist, 3 finger tips, body end; per pose) with a polygon membrane, scallop bites (circles past each tip pair's midpoint, away from the wrist), bones by Bresenham, and a claw. The pivot is the shoulder joint (y 8.5/22); the loop offset is (0, 1.3).
+- **Beam:** BuildBeamStrip (16x11x4) tiles laid along the sweep (the last one scaled to fit), a Node ring with the bolt glyph at the source, flares and arcs at the end, and the Spark palette.
+- Unchecked in game: all of it.
+
+## v2.4.46: palettes by path first, ally chase radii
+- In 2.4.43 the slimes were white with row 6, but BlobColorIndex row 6 is red. So the BlobMini prefab's material _Palette is some other texture (its row 0 is clear: invisible in 2.4.45).
+- **Decode:** uses the palette given by path first (AlchemicalIcons.FindTexture: ChaosBundle.Get<Texture2D>, else a loaded Texture2D of that name), then the material's. It skips the palette sheets' opaque red background (255,0,0). If fewer than 40% of solid pixels show, it redoes the pass with the ramp, forced opaque. It logs "ICON decode <name>: WxH, palette <name> PWxPH row r/count, shown/solid" (test mode). New ramp: "Slate" (the coffin's fallback).
+- **AlchemyArt.SlimeSprite:** a drawn 10x7 slime, Hive Brood's last resort.
+- **Contestant chase:** ContestantChaseState.Update gets GetClosestTarget(targetGroup, pos, escapeRadius, onlyTargetPlayers). No target leads to "GoBack" (home, then idle), and it is gated on alertRadius and maxAlertDistance. XAllies.Run sets all three to 30 on every ally.
+- Frost Familiars spawn with no speech line.
+
+## v2.4.47: sprites by name, not a prefab's biggest sprite
+- XLooks.Of took the prefab's largest SpriteRenderer sprite. For BlobMini and ThrownCoffinBlock that is the round shadow (the log showed "64x64, 3228/3228 shown" for both: a disc).
+- **XLooks.SheetSprite(sheetPath, name)** uses ChaosBundle.GetWithSubAssets<Sprite>(sheet), else a loaded Sprite of that name. **SheetPlain** decodes it through the palette path.
+- **Names and rects** (from the core bundle):
+  - Blob.png (RGB24 128x128): BlobMiniIdle 0,98 13x12; BlobMiniWindup 28,98 16x12; BlobMiniAttack 45,98 13x12; BlobIdle 0,111 19x17.
+  - CoffinKnight.png (256x256): CoffinBlock 224,219 32x37.
+  - Coffin.png: CoffinIdle / CoffinAttack 32x55 (the standing coffin enemy).
+  - Paths: "Assets/Sprites/Enemies/<Name>.png" (XLooks.BlobSheet, BlobPalette, CoffinSheet, CoffinPalette).
+- **Hive Brood:** two frames (idle, wind-up) by hop phase at scale 1; AlchemyArt.SlimeSprite if both fail. Coffin Volley's icon: CoffinBlock, palette row 0, square.
+
+## v2.4.48: robes for every wizard boss, and on the player
+- **RobeLook additions:**
+  - Compress: robe shades onto 12-15, freeing 16-19.
+  - HemBands: hem slots in turn, 3 px each.
+  - Prism: diagonal bands, 12 + ((x + h - y)/4 % 4)*2 + light/dark.
+  - EmblemCycle.
+  - Ragged: bottom-edge columns torn up to 3 px by (x*7+3)%5.
+- **Looks:**
+  - Primordial(...) builds Flame, Frost, Earth, Wind, Thunder, Chaos, Radiant and Prism; ForPrefix(prefix) picks one.
+  - Citrinitas (Enforce false: it retints on absorb).
+  - PureAlchemist.
+  - Homunculus.
+  - ShadeFor(prefix, elementRgb), cached.
+  - Alchemist is now Compress, with HemBands and EmblemCycle on slots 16-21 = fire, water, earth, air, lightning, chaos.
+- **Bosses:** ArchonLook.Setup, Citrinitas.Setup, the Shade runner (after Look), Homunculus.Prepare and Lesser, AlchemistTrueForm.NextForm (ForPrefix of the form) and PureForm (PureAlchemist). The Rebis are dressed right after their spawn frames in RivalEvent.RunRebis (no longer in Bind).
+- **Player:** RobeArt.DressPlayer(p, look) clones the look with Enforce on, since the game resets the player's palette. Undress(p, look) only removes that look.
+  - WhiteMantle.Update dresses the Alchemist look (Whiten is no longer called).
+  - PrimordialRobeWearer dresses Philosopher, or ForPrefix(robe); its Clear() undresses what it dressed.
+  - RobeWearer keeps each material's original palette and restores it in OnDestroy (it puts sprites back too). It only repaints frames whose texture name contains "Wizard".
+- Grandmaster's Robe: still an aura only (no boss to match).
+
+## v2.4.49: ally AI, cast animations, the Echo is Alchemy
+- **Standing around:** ContestantChaseState.Update tries Tornado (in useTornadoRange, or a Player projectile near), Fireball and Sword Throw by their ready flags before it moves, and returns. XAllySpellsPatch refused them for allies, but the flags stayed true (the spells never ran, so no cooldown started), so the chase never reached MoveToTarget. ContestantCooldownPatch now forces tornadoReady / swordThrowReady / fireballReady false for XAllies.Friendly.
+- **Game animation names (IL):**
+  - AnimationExtension.PlayDirectional(anim, layer, time) replaces a trailing "Left" with "Right"; the sprite is flipped by facing.
+  - The Contestant plays "Cast"+facing (Tornado, Fireball, Sword Throw), "Slash1"/"Slash2"+facing (its melee), "Run", "Idle"/"IdleDown", "Dash".
+  - The player plays SkillState.OnEnterAnimStr+facing, from Player.animStrDict[name][facing]. Names: Forehand, Backhand, PBAoE, Kick, Charge, Slide, GroundSlam, Jump (and "JumpSpin" plain). The default is NextHandAnimStr (forehand and backhand in turn).
+  - The per-class overrides are in CastAnims.byClass. Conditionals are written "normal|signature", taking the non-facing branch.
+- **CastAnims.Play(e, def, signature, castingAnimName)**, from ArcanaState.OnEnter:
+  - The player's key comes from the catalog ClassName, walking the class and its Player-nested bases (the most derived override wins).
+  - It tries key+face, key, "Cast"+face, "Cast", castingAnimName, then "Attack". Basics try "Slash1"/"Slash2"+face first.
+  - It logs once per animator controller which poses exist ("ARCANA cast poses on ..."), so the next log shows whether the Contestant's controller has the player's.
+  - The old PlayCastAnimation asked for "CastLeft", which never exists, so a wizard facing left played nothing.
+- **Allies:** XAllies.Drive arms each def as ArcanaState("AllyArcana"+id, ..., auto false; windup ×0.7) and ChangeStates into it when the ally is in Chase, Idle or GoBack. If a state is missing, it falls back to the direct CastAll.
+  - ArcanaState faces a friendly caster at TargetOf (the nearest enemy) on enter, and aims its cast there.
+- **Alchemy:** "AlchemicalXEchoLastRun" joined AlchemyElement.Members, and its icon ramp is now Rubedo. ICONS.md now marks the alchemy arcana Alchemy and lists the wave-3 arcana.
+- Unchecked in game: all of it. The poses log line tells which animations the Contestant really has.
+
+## v2.4.50: robe descriptions, black slime icon, alchemy ideas
+- **Robe text (game IL):** Outfit.GetDescription(showNumbers) joins each OutfitModStat.GetDescription(showNumbers) + "\n". LegendAPI's CustomModDescription hook returns OutfitInfo.customDesc(showNumbers, stat) for its CustomModType.
+  - WardrobeUI.LoadInfo and OutfitStoreItem.Start pass false; the pause OutfitMenu.SetFocus passes true. So our robes showed only flavour in the wardrobe.
+  - Vanilla line: GetUIText("wardrobeUI-increaseStat"/"decreaseStat") ("- Increases " / "- Decreases ") + the stat name ("Damage", "Cooldowns"...), plus, with numbers, " <color=#009999>( </color><color=#00dddd>+10%</color><color=#009999> )</color>".
+- **RobeText (MantleRobe.cs):** Up / Down / UpBy lines and Lines(showNumbers, ...), in the vanilla format. It's used by the White Mantle, PrimordialRobes.Describe(r, showNumbers) (element Damage, Cooldowns and Burn / Freeze / Poison / Slow / Shock / "<El> Status" Chance), the Grandmaster's Robe ("Damage to Wizards") and the Philosopher's Robe ("Pure Damage" at Infusion.DamageBonus; "Pure Status Chance" 60% to 100%). The flavour text is no longer shown (PrimordialRobe.Flavour is unused).
+- **Hive Brood icon:** a new "Goo" ramp from BlobColorIndex (010101, 141414, 28272D, then a lighter rim 67636F and gloss C4C0CC so it reads on a dark card), with white eyes.
+- **ROADMAP "Alchemy arcana: next steps":** don't gate the Alchemy arcana behind Azoth; gate their Rubedo forms instead. Also a Pure-version pixel boost, new arcana and systems (essences), and the groundwork for an Azoth Magnum Opus phase: a two-sided AlchemyCaster replacing `Player p` in X / X2 / X3.
+
+## v2.4.51: the Alchemy page unlock, the Alchemist rival, Tomix's look
+- **Page gating:**
+  - **When open:** `AlchemyElement.Open` = alchemist.wins > 0, or mantle.unlocked, or TestKeys.AllRobes (Alt+R).
+  - **Filing:** the book files arcana by each SkillState's `element` (SpellBookUI.LoadEleSkillDict IL). `AlchemyElement.FileUnder(def)` gives Alchemy when open, else Chaos. It's set in the AlchemicalState constructor and again by AlchemyRefilePatch (a Priority.First prefix on LoadEleSkillDict / LoadInfoSkills → Refile). The LegendAPI stats stay registered as Alchemy.
+  - **The drawn page:** AlchemyPage.On also requires Open.
+  - **With Arcanos:** Alchemy is added to or removed from ElementosNuevos.Todos (AlchemyBook.SetInArcanos via Sync). Arcanos' LibroElementos reads Todos on every layout (Ampliar, AmpliarPestanas...), so it changes live. PageReady with Arcanos = ArcanosListFound.
+  - **Announcing it:** the first win sets AlchemyElement.JustOpened. The White Mantle card mentions the page, and the Alchemist's epilogue adds a line.
+- **Alchemy ports (AlchemyPorts.cs):**
+  - **Defs:** an `ArcanaDef.AlchemyPort` field, dispatched first in ArcanaCaster.Cast. CastAll doesn't multiply shots for ports, and CastAnims.KeyOf takes AlchemyPorts.CastAnim.
+  - **Give fix:** EnemyArcana.Give now skips the prefab check for ports. That check had also been dropping Arcanos' ports.
+  - **Hit:** Attack.CirclePrefab, then NeutralKnightAttack enemy info. The damage (AlchemicalArcana.Scaled) is set before ReOwn, which applies the tier. Then a base element plus Infusion.SetStatus.
+  - **Targets:** Foe() is the nearest player, or the nearest enemy for an XAllies.Friendly caster. Near() checks foes in a circle. The element cycle runs per caster through the five base elements.
+  - **Ports:**
+    - **Projection:** a 5-puff cone, one hit. If the foe's HP dropped two fixed frames later, Gilded applies (moveSpeedStat ×0.6 via Modify, and a gold sr.color).
+    - **Decompose:** a Sunder circle follows the foe for 0.95s, locks for 0.45s, then breaks. The signature adds two side spots.
+    - **Transmute:** a Hexad circle traces for 0.8s, then 4 ticks with the element's status. The signature draws three.
+    - **Flask:** 3 flasks (4 enhanced, 5 signature), each on an Alembic circle, flying 0.6s.
+    - **Citrine:** a Vessel circle for 2.2s / 3s. It swallows foe projectiles (Projectile.attackBox category "Player", then RecycleProjectile or SetActive false), then throws back 2 + eaten gold orbs (max 8 / 12) that home in.
+    - **GreatWork:** 6 nodes per ring burst in turn, then the heart. The signature works two rings and ends with a blast across the whole array.
+  - **Pacing:** Citrine and GreatWork call Rivals.DelayCasts.
+  - **Palette:** new `AlchemyArt.Gold`.
+- **The Alchemist rival:**
+  - **Spawning:** RivalMode.Alchemist is rolled after the Rebis when AlchemyElement.Open, on Medium or Hard (an Easy roll is bumped to Medium). `RivalMarker.Adept` is set, and RunAlchemist spawns it on a base prefix.
+  - **Kit (MakeHostile):** no random robe; mk.Arcana = AlchemyPorts.Kit(tier count); no DualKit; the signature is the Great Work. SignatureAllowed returns false for an Adept, so none of the Contestant's own spells and no Blizzard.
+  - **Setup:** AlchemistRival.Setup dresses RobeArt.Adept (split white/crimson, gold trim, stone emblem with a dark triangle).
+  - **Intro and lines:** the intro uses AlchemyPorts.IconOf / NameOf. AlchemistBanter says the half-health and defeat lines.
+  - **Prize:** RivalRewards.SpawnChest plus AlchemistRival.Prize (an unlocked Alchemy arcana not held, via DropSkill).
+  - **Progress:** "alchemist.rival.wins". Test key Alt+M.
+- **Tomix (TomixArt.cs):**
+  - **The sheet:** Tomi's sheet is "SpellBook" (512x512 RGBA, plain colour, 64x64 cells, 18 frames). It's extracted to the scratchpad as game_icons/SpellBook.bin.
+  - **Paint (pure):** classifies colours as outline (L<49), ribbon, trim, emblem (silver), cover (teal) and page.
+    - **Cover:** two element ramps, one shade down. A wavy diagonal seam (|side|<0.9) is the mix of both, two shades up.
+    - **Emblem:** pale white-gold.
+    - **Pages:** edges (L≥140) in a rainbow by (y/2)%6, the rest warm parchment with sparse scorch marks.
+    - **Ribbon:** striped in the pair. **Outline:** plum.
+    - **Ramps:** the game's icon ramps, with Air minted.
+  - **TomixLook:** swaps frames in LateUpdate (cached per frame × pair; the original is found again from made sprites). It cycles 6 pairs every 2.6s. Two 5x5 orbs orbit in an ellipse and spiral in over the last 0.55s; at the change, Fuse plays motes, arcs, a Node circle with the Mercury glyph and HitFlair. It logs the renderers if the sheet isn't found after 5 tries.
+  - **Removed:** TomixMark's whole-sprite tint.
+  - **Previews:** tools/tomix_preview.ps1 -Sheet SpellBook.bin. tools/robe_preview.ps1 now shows Adept, Alchemist, Philosopher and Citrinitas.
+- Unchecked in game: all of it.
+
+## v2.4.52: Alchemy hidden until the Alchemist falls, the transmutation wave, the Grandmaster's look
+- **Hidden:**
+  - `AlchemicalArcana.Hidden(d)` = d.Alchemy && !AlchemyElement.Open, and Unlocked() returns false while it holds.
+  - LegendAPI's SkillUnlockCondition (a LootManager.GetSkillID hook) rerolls drop and shop picks whose unlockCondition is false, and the book lists only isUnlocked states. RefreshUnlock forces isUnlocked false for hidden ones, even in test mode.
+  - The statue page (LeagueMenu) skips them.
+  - WhiteAlchemist.Rewards takes AlchemicalUnlocks.Locked() before the win and fills AlchemyElement.Revealed. The epilogue (Archon.cs Play) shows "Alchemy revealed" 6.3s after its Ending card.
+- **Wave 4 (ExpansionWave4.cs):** 7 defs, joined into ExpansionArcana.Defs; X3's default case calls X4.Cast. AlchemyElement.IsMember includes ExpansionWave4.Ids. Each arcana and its unlock:
+  - **Projection:** a 5-puff cone; EnemyGilded 2.5s (signature 3.5s + a coin of radius 2.6 → statues for 1.5s). Unlock: alchemist.rival.wins ≥ 1.
+  - **Chrysopoeia:** LeadMark (grey lerp over 0.5s, ×0.5 speed) for 1.1s, then a gold chain of novas; gold drops on kills. Unlock: rival wins ≥ 3.
+  - **Stone Fist:** TransmuteArt fist frames erupt (the hit is on frame 2), 3 spikes, then it crumbles. The signature is two fists clapping. Unlock: alchemist.wins ≥ 2.
+  - **Tria Prima:** 3 orbs at R 1.35 hit per enemy every 0.4s (Ice, Fire, Water), then form a triangle and detonate. Unlock: the Mercury Vial, Salt of Saturn and Sal Ammoniac relics.
+  - **Conjunction:** a braid sprite rotated along the aim and scaled to fit; ticks every 0.16s, each enemy once per tick, alternating elements. Unlock: Versions ≥ 20.
+  - **Sublimation:** a dash with the sprite at alpha 0.25 (try/finally restores it), invulnerable; the signature rains the element along the trail. Unlock: elite.Blinking ≥ 10.
+  - **Red Lion:** leaps to distinct nearest enemies in arcs, mauls, and leaves a Burning field. Unlock: robe.Flame.
+- **Effects:**
+  - **EnemyGilded:** a gold tint, moveSpeedStat ×0.55 (statue ×0.2 plus Stagger every 0.25s), +20% of your damage in ExpansionDamagePatch. It drops gold on death; a statue drops a little and hits on shatter.
+  - **CastMemory:** a FSM.ChangeState postfix on the player's fsm records Infusion.CurrentElement of non-alchemical skills. Recent(n) tops up from the build, then Fire, Water...
+- **TransmuteArt.cs (pure):**
+  - **Fist:** 24x38, built from rounded-box and circle shapes, neighbour lighting, grooves, the Rubedo rune. Seven rise frames.
+  - **Lion:** 30x20, three layers (body by FlameRamp, mane with radial flame spikes by ManeRamp, face by FaceRamp). Four run frames and a leap frame.
+  - **Braid:** strands of 15 rows over 6 frames, with an alpha seam.
+  - **Orbs:** 7x7.
+  - **Preview:** tools/transmute_preview.ps1.
+- **Icons:** Chrysopoeia, Stone Fist, Tria Prima, Conjunction and Red Lion are painted; Sublimation is ASCII.
+- **Grandmaster:**
+  - **Look:** RobeArt.Grandmaster: black (lifted, plum), a crimson tunic, HemBands of gold and dark gold, a gold rim, a trophy emblem, and a laurel crown with a white star gem. PrimordialRobeWearer's Grandmaster branch dresses you in it and puts a gold glint on the laurel every second.
+  - **Celebrate:** GrandmasterRobe.Celebrate (confetti motes, gold arcs, a ripple, a small shake) runs from Bounties.Report(Rival).
+- **Counts:** expansion arcana 50 (the README, the LeagueMenu glossary). ICONS.md has the 7 new icons.
+- Unchecked in game: all of it.
+
+## v2.4.53: Aurum Fist, Aurification, the Two Dragons, Homunculi
+- **Aurum Fist** (was Stone Fist; ID AlchemicalXAurumFist): TransmuteArt.GoldFist, 36x50, built from FistPart (knuckle ellipses, a rounded-box grip, the thumb, wrist, cuff, forearm via ArmHalf, nuggets).
+  - **Shading:** metallic L from edge distance and top-left light, Bayer-dithered onto the 7-tone AurumRamp, with an arm shine; grooves, joints, the engraved circle and triangle round a ruby, a rune cuff with a ruby.
+  - **Frames:** FistRise (8, molten base) and FistGlint (6, a diagonal shine); X4.Shine schedules the glint with AlchemyArt.After.
+  - **Hits:** Neutral damage, EnemyGilded 1.8s (2.5s on the clap), gold spikes.
+- **Aurification (ExpansionWave4b.cs, Aurified):** ExpansionDamagePatch calls Aurified.OnHit after the gild multiplier.
+  - A Brittle EnemyGilded (On, not shattered, past brittleFrom = Put + 0.25s, statue or fsm state "Frozen") → ×2 and Shatter(). A death within 0.12s → Burst with triple gold.
+  - Otherwise silver ×1.1, and the Arcana set's hits add stacks: 3 = silver tint (X4.Silver palette), 6 → EnemyGilded 3s. The stacks fade after 4s.
+- **Dragons:** two serpents (a head plus 9 segments placed along a trail every 0.3 units). They steer at 7.5 u/s onto opposite points of an orbit round the shared target (re-picked every 2.5s) and breathe every ~0.75s within 2.8 units.
+  - **Marks:** solved / coagulated per enemy for 3s; both → Transmute (S(36) and a 1.2s statue).
+  - **Signature:** the ouroboros (0.8s coil, then S(50) r2.1 and statues).
+  - **Sprites:** TransmuteArt.DragonHead (20x14: horns, brow, open jaw, fangs, frill) and DragonSegment (9x9 with a spine), Albedo / Crimson ramps.
+  - **Unlock:** Progress elements.unbound.
+- **Homunculi:** spawns the player minion prefabs (FireMinion...ChaosMinion via reflection Prefab) set up like UseBaseMinion: parentTrans, parentSummonList / playerSummonsList via Traverse, SetSkillInfo(p.skillCategory, "Use<El>Minion", 1, sig), useSummonDuration, summonDuration, startingHealth 60/80.
+  - **Cycle:** each slot cycles elements every 4s with a Flash.
+  - **Unlock:** bestiary.Homunculus ≥ 3.
+- **Red Lion:** ElementType.Fire, not in Ids (not Alchemy).
+- **Counts:** 52 expansion arcana.
+- Unchecked in game: all of it.
+## v2.4.54: gilding at Tomix, the game's dragon art, the fist's thumb
+- **Gilding (AurumInfusion in ExpansionWave4b.cs):**
+  - **Flow:** TomiInfusion.RunPress → an Alchemy sacrifice (AlchemicalArcanaDef.Alchemy) skips the element check; it refuses an Alchemy keep or one already gilded. Infuse → AurumInfusion.Gild(keep) before the element / Pure branches, paying and consuming as usual. The guide bar has its own step 3 and under-cursor lines.
+  - **Effect:** Aurified.OnHit counts hits whose skillID is gilded (half of them puff gold motes).
+  - **Clearing:** Infusion.Clear (a new run) → AurumInfusion.Clear. It's run-only, with no home version.
+- **Dragons:**
+  - **Heads:** TransmuteArt.GameDragonHeads: ChaosBundle.GetWithSubAssets<Sprite>("Assets/Sprites/Projectiles/DragonArc.png"); side heads are rect width ≥ 1.3 × height and ≥ 24 px, sorted by name, up to 4, recoloured RecolorEngine.Twin "Pure" / "Rubedo"; scale 0.85. The frames cycle every 0.08s.
+  - **Body:** GameDragonBody from "Assets/Sprites/Effects/Water/AquaDragonBody.png", recoloured the same way.
+  - **Fallback:** the drawn sprites. The log line "DRAGONS: N game heads".
+- **Fist:** the thumb base ellipse is enlarged, plus a folded thumb Seg((5.6, 33.5) → (10.4, 40.6), r 2.7) with a nail and creases.
+- Unchecked in game: all of it.
+## v2.4.55: Aurum Fist grab-and-slam, beefier dragons, gilded ideas
+- **Aurum Fist (X4.Fist / Clap):**
+  - **Rise:** caught enemies (X.Around at the aim point, r 3.2, up to 5) each get a fist (Grab {Sr, E, From, Moves = not Boss / MiniBoss}); with nobody, 3 fists rise round the zone.
+  - **Drag:** fists and movable enemies lerp to the centre (stopping d from it), with Stagger every frame.
+  - **Normal:** a 0.22s ease-in drag, a slam S(36 + 6 × caught) r 1.6, gild 2s, 6 gold spikes.
+  - **Signature:** a 0.6s drag, then a giant fist (frames' last, flipY, scale 2.2) falls from +10.5 to +6.6 (flipped about its wrist pivot it hangs ~6.9 down), S(70) r 2.3, statues for 1.6s, 10 spikes, then it fades.
+- **Dragons:** Segments 15, Spacing 0.19, scale 1.75 (1.6 drawn) × (1 − 0.55u²).
+- **ROADMAP:** "Gilded arcana: future ideas" and "Far future: necromancy".
+- Unchecked in game.
+
+## v2.4.56: the gilded wave (10 Alchemy arcana, 3 relics), fist and dragon fixes
+- **ExpansionWave5.cs:** Ids / Defs (joined in ExpansionArcana.Defs; members via AlchemyElement.IsMember), states, X5.Cast (from X4's default case).
+  - Basics: XBasicState (isBasic, isMeleeSkill, short SetAnimTimes, cd 0). Dashes: XDashState (isDash, isMovementSkill), cd 1.1 / 1.3. The game reads the slot from those flags (LegendAPI has no basic/dash field).
+  - Midas: step = (step+1)%3 if under 0.8s since the last cast; Hit + Aurified.Stack(+1) = 2 stacks. Cleaver: BladeSprite out 4.6 (or to a wall) then home to the player; separate hit sets per pass.
+  - Quicksilver: lerp 5.5 (7.5 sig) over 0.19s, invulnerable, silver tint; Flow = hit + 2 stacks, or a 1s statue if already gold; the sig trail re-checks for 2s. Mint: Stamp (Node GSun r 1.6) at the end (both ends + instant gild on sig).
+  - Leaf Storm: 12 LeafSprite leaves orbiting, 0.3s per-enemy hit gap. Crucible: PoolSprites scaled to r 2.2, ticks 0.5s, a gold enemy leaving becomes a 1.4s statue. Cage: BarFramesSprites ring (ellipse R × 0.62R), non-bosses clamped inside, X5.Caged(e) makes gold brittle (EnemyGilded.Brittle). Hoard: gold within 12 take S(30 + 8 × min(6, n)), coins on a kill; silver → gilded; none → a small nova. Electrum: 6/9 leaps scored by distance − 6 (gold) / − 3 (silver). Rain: 10/20 ingots + a 3× ingot on sig.
+- **Aurified:** Arcana includes ExpansionWave5.Ids; Stack(e, id, n); Silver property; SilverAt/GoldAt 2/5 with Gold Leaf; Touchstone ×1.1 on silver/gold.
+- **Progress counters (ExpansionProgress.Count):** aurum.golds (Aurified turning gold), aurum.shatters / aurum.shatterkills (EnemyGilded.Shatter), aurum.gilds (AurumInfusion.Gild, first time per arcana per run).
+- **Relics:** AlchemyRelicDef gained Unlock (Func<bool>, replaces the Pact check) and Alchemy (hidden until AlchemyElement.Open); How(d) shows progress on the rewards page; the Pact list skips them. Electrum Coil → X5.Coil (one hop, `coiling` guard).
+- **Icons:** AlchemyIconArt gained Shade / Seg / Disc helpers and a Silver ramp.
+- **Fist:** Rise drops grabs within 1.2 of the centre and always adds 4 edge fists; Drag lifts enemies (sin arc); normal drag 0.32s.
+- **Dragons:** TransmuteArt.DragonSegment (14×12 jointed body section, fin, belly plates), rotated along the trail; Segments 10, Spacing 0.5.
+- Unchecked in game.
+
+## v2.4.57: polish pass (vanilla effect sheets, grabbing hands, gold Coagula)
+- **Vanilla detail (GildedFx.cs):** the game's effects are white sprite sheets tinted per element (LargeSlash: 5-frame crescent smear; HitSparks: 3 rows of 6 star bursts; FloorCrater*/FloorCrackEffects: dark cracks). GildedFx.Sheet(path) reads them at runtime (ChaosBundle.GetWithSubAssets, sorted by the _N suffix; logs `GILDED fx ...`), Play() flipbooks them; Slash(at, angle, scale, mirror, tint) (+ a white core layer), Sparks(at, size 0-2, tint), Burst (a ring of sparks), HitStop(secs) (timeScale 0.05 for real seconds, only restored if still ours), Ghost (fading copy; palette sprites get a material copy), Pop, Spawn. Its host is a DontDestroyOnLoad "HB_GildedFx". (Never name a static `Start` on a MonoBehaviour.)
+  - Offline: a byte scan of StreamingAssets/core finds texture names (int32 length + name, then w, h, size, format within 64 bytes, unaligned) and dumps RGBA32 (rows bottom-up). Paths found by grepping `assets/sprites/...png` in the bundle.
+- **Gentle hits:** AlchemicalArcana.Hit: for Aurified.Arcana ∪ ExpansionWave4.Ids, radius ×1.2 and knockbackMultiplier ×0.3.
+- **Aurum Fist:** TransmuteArt.HandPart/GoldHand/HandStrip: 36×50 hands, 5 rise frames (open, cropped) + 4 grip frames (fingers curl: proximal by spread angle, distal turned 150° toward the middle). Two layers: HandBackSprites (all, sorted body−1) and HandFrontSprites (curled fingers only, body+2). Scale 0.8, pivot 1.45 under the enemy. Normal: circle 0.14s, rise 0.022/frame (crater, sparks, enemies popped up), grip 0.028/frame (grab hit, sparks, 0.04 hit-stop), tremble 0.14, yank 0.15 (cubic), slam hit-stop 0.09, Impact(), 8 spikes, hands crumble. Fewer than 3 caught: empty hands at the edge. Signature: the giant fist appears at +12, sinks to +9.6 during a 0.5s haul, glints, winds up to +10.4 (0.12s), smashes to +6.6 in 0.08s, hit-stop 0.14, S(75), 12 spikes, a bounce.
+- **Dragons:** Coagula on the "Radiant" ramp (game heads) / GoldRamp (drawn); breath gathers r 1.9 (was 1.1), with sparks and a game effect.
+- **Midas:** LargeSlash swings (scale 0.42, mirrored on the second) with a 0.22 step; the palm = HandBackSprites()[2] rotated along the aim, thrust 0.6; signature = the full open hand on the floor, r 2.4.
+- **Cleaver:** Blade 24×24 (cutting edge, fuller, ruby), scale 1.15, slows from 14 to 5 toward range 5, ghosts every 0.025s, hit r 1.1.
+- **Mint Step:** CoinDrop (Coin 20×20) falls, squashes, glints. **Quicksilver:** player ghosts.
+- tools/transmute_preview.ps1 also writes gilded2.png (hand layers, blade, coin, gold dragon).
+- Unchecked in game.
+
+## v2.4.58: Gemini (twin agents), Gold Leaf Storm rework, standalone Electrum
+- **Vanilla comparison:** the game's agents (ChaosSummon: ~28x32 hooded figures, many pose frames, a 1px soft glow, a floor shadow), Grasping Earth's hands (dark same-hue edges, no black), wind effects (multi-frame swirl rings). AirSpinnerBurst (`Assets/Sprites/Effects/Wind/AirSpinnerBurst.png`) is 8 frames of 128px: a spinning ring.
+- **Gemini (X5.Gemini):** TransmuteArt.TwinStrip (24x33: pointed hood, halo ring, mask sun/moon, mantle points, tattered hem, glow alpha 110; frames idle ×2 + cast), TwinShot 9x9, a drawn shadow. Twins lerp to the player's sides, bob, face the target, alternate shots every 0.42s (homing orb, ghosts, S(9); silver = Water 0.3). Signature: every 4th volley Fused (3 electrum leaps, S(22), 2 stacks). In ExpansionWave5.Ids (Aurified, Alchemy). Unlock aurum.golds ≥ 100. cd 16.
+- **Leaf Storm:** LeafTumble 16x14 ×4 frames, 12/16 leaves in two layers spinning, ghosts on half, the gilded spinner ring every 0.32s (flattened ×0.62, scaled to 2.3R), a small slash per cut, a scatter at the end.
+- **Electrum:** stacks 2 (plain → silver) / 3 (silver → gold), gold = 32 + statue; fresh enemies first, then repeats at 60% damage (the arc returns from the player).
+- Unchecked in game.
+
+## v2.4.59: necromancy core (EXPANSION_PLAN.md phase 1)
+- **Necro.cs:**
+  - **Doom:** NecroDoom on enemies (stacks; Doomed at 3, or 2 with Grave Dust; a SkullMark over its head at the top of its sprite bounds; fades 5s after the last necro hit). Necro.OnHit runs from ExpansionDamagePatch for ExpansionWave6.Ids, plus "SummonSkeletonMinion" while Skeleton Legion lasts (LegionUntil).
+  - **Fate:** Rise if the last hit was Raise Dead or Grave Hands (`risers`), else Burst.
+  - **Death hook:** NecroDeathPatch (Enemy.EnemyDeadState.OnEnter postfix, `parent` via Traverse), once per death. It records a Corpse {Key = gameObject name cut at "(", Type, Pos, Time, Big}, up to 40 kept for 25s, then resolves Doom.
+  - **Corpse Burst:** Necro.Burst = AlchemicalArcana.Hit with Fx.Explosion (the game's explosion, Chaos colours) + the SkullPuff flipbook + sparks + a small hit-stop. Its hit is the arcana's own, so it Dooms neighbours and chains.
+  - **Revenants (the game's Mind Control recipe):** Enemy.Spawn(key or type, dropLoot false, disableCountDeath true) + BossEventEnemy, then 2 frames later e.SetAffiliation(false) (what MindControlCloudDotEffect.SetBuffStatus does: skillCategory "EnemyOnly", targetGroup enemies, currentGroup allies, ffa hurtbox names), onlyTargetPlayers = false, ResetCooldowns, ×1.2 speed.
+    - **Look:** ghost tint, ghosts, wisps. It hops near enemies when far away.
+    - **End:** at the timer or on death, a burst, then removed from allies and destroyed. Cap 5 alive.
+  - **Skeletons:** Necro.Skeleton = SummonSkeletonMinionState's recipe ("Assets/Prefabs/Allies/SkeletonMinion.prefab", BasicMinion, SetSkillInfo "SummonSkeletonMinion").
+- **NecroArt.cs (pure, tools/necro_preview.ps1):**
+  - **Ramps:** Bone, Violet, Ecto, Steel, Bronze, Dirt, Wood.
+  - **Sprites:** SkullMark 13 ×2, SkullPuff 22 ×6 (forms, screams, dissolves), Scythe 32 (pivot at the haft end), BoneDart 12×6, skeletal hands 36×50 ×9 (two layers like the Aurum Fist's), Bell 28×34, Wisp 9×12 ×3.
+- **ExpansionWave6.cs:**
+  - **Wiring:** 10 defs and states, X6.Cast from X5's default. Members go into AlchemyElement.IsMember (the Alchemy page). AlchemicalArcana.Hidden also needs Necro.Open for them; Gentle hits include them.
+  - **Unlocks:** Scythe, Darts, Raise Dead and Bloom with the page; Wraith ≥ 20 doomkills; Leap ≥ 2 Necromancer wins; Hands ≥ 30 bursts; Legion ≥ 15 revenants; Toll ≥ 60 doomkills; Nigredo ≥ 10 doomkills and ≥ 25 golds.
+  - **Blackened:** a temporary darkening.
+- **NecroPorts.cs:**
+  - **Kit:** the Necromancer's ports through AlchemyPort "N:..." (AlchemyPorts.Cast and CastAnim route them): Darts (visible, 9.5 u/s), Hands (circle warning 0.75s, a hand, slow), Raise (Enemy.Spawn("SkeletonMage") ×2, up to 4, Unraise at the end), Toll (the signature: rings of r 2.6 + 1.4k with warnings).
+  - **The rival:** RivalMarker.Necro; NecromancerRival (names, lines, Setup = RobeArt.Necromancer + NecroAura, Prize).
+  - **The portal:** RivalMode.Necromancer (rolled after the Alchemist, config RivalWizards.NecromancerChance 0.08, AlchemyElement.Open, Medium+). RunNecromancer counts necromancer.wins (the first opens necromancy).
+  - **Test key:** Alt+N.
+- **Relics:** AlchemicalGraveDust, AlchemicalBlackCandle, AlchemicalBoneCharm (AlchemyRelicDef.Necro, hidden until Necro.Open). Relic patches need the "Alchemical" prefix.
+- **Icons:** 10 more, plus Bone, Violet, Ecto and Bronze icon ramps.
+- **Offline tools:** texdump.py also writes the raw .bin, which tools/robe_preview.ps1 reads (the Necromancer is now in its rows).
+- Unchecked in game.
+
+## v2.4.60: necromancy polish (own page, robe, rotting, Revenants by default)
+- **Doom resolves as Rise by default** (Necro.OnHit: `bursters` = Corpse Bloom, Death's Toll, Nigredo set Burst; the last hit decides). It bursts instead at the Revenant cap (6).
+- **NecroElement** (Necro.cs): a LegendAPI element "Necromancy", registered after Alchemy's in AlchemicalArcana.TryRegister. Necro arcana keep d.Alchemy (gating), but FileUnder and their registered element put them on the Necromancy page once Necro.Open. AlchemyElement.Sync adds it to Arcanos' list too.
+- **AlchemyPage generalised:**
+  - **Extras():** Alchemy, then Necromancy, each once open.
+  - **Layout:** rows spaced within the vanilla span (saved per eleTrans); tabs k+1 steps past the last vanilla tab. Selection cycles 6 + extras, and minis come per extra.
+  - **Icons:** AlchemyBook (Arcanos path) answers both: Is / Nombre / Tonos / Icon(use, necro). Glyph(..., necro) draws a skull. Icon overrides are NecroElement_*.png.
+- **NecroRobe:** a LegendAPI outfit "AlchemicalNecromancer", unlocked at Necro.Open, worn through PrimordialRobeWearer (RobeArt.Necromancer, violet aura). Revenants ×1.4 duration; any kill rises 15% of the time.
+- **NecroInfusion (rotting):**
+  - **At Tomix:** in the Infusion.cs flows, a necro sacrifice rots before the Alchemy gild check.
+  - **Effects:** NecroRotIconPatch (GetSkillIcon, Twin "Rot"), NecroRotAttackPatch (SetAttackInfo "Player", PreviewRecolor "Rot"); its hits Doom via Necro.OnHit. Cleared with Infusion.Clear.
+  - **Ramps:** "Necro" and "Rot" in ElementRamps.
+- **Lazy sprites:** TransmuteArt.Make and NecroArt.Make take Func<Color32[]> (the strips were built on every call: Grave Leap's lag).
+- **Art:** Scythe 40 (spine haft, horned skull, a bone blade with a steel edge); Bell 44×48 (dark iron, gold bands, a skull face, a toothed rim, shoulder skulls, a skull clapper; it hangs at +4.6); GravePortal 30×38 ×6; Helm 30×24.
+- **Grave Hands:** Hold.Scale (1.05 giant), Sprout (small hands cycling round a spot), Grip squeezes each tick (flex frame, stronger shake, a camera nudge).
+- **Legion's signature (Horde):** 3 portals, 12 RaiseKey weak Revenants (HP override 30, ×1.5 speed, outside the cap, up to 14).
+- **Raise Dead's signature:** RaiseGiant ("SuperKnight", GiantCyclops.Pending set so it isn't swapped; TryMakeElemental skips a Revenant). Revenant.Giant hides the mini-boss bar and wears the Helm and a wisp flame (LateUpdate at its sprite bounds).
+- **Souls:** while Corpse Bloom or Raise Dead is equipped, each Corpse gets a SoulWisp (20s). Necro.Take(c) uses a corpse up.
+- Unchecked in game.
+
+## v2.4.61: Revenants hurt, a bigger scythe, a calmer Grave Leap
+- **Revenant:** after SetAffiliation, the escapeRadius / alertRadius / maxAlertDistance fields are set to 30 and forceChaseState to true (the hunting radii were the player's). Claw(): every 1s (0.85s for the giant), the nearest enemy within 1.8 (2.8 for the giant) takes AlchemicalArcana.Hit as "AlchemicalXRaiseDead" (player-owned, so it Dooms): 9 / elite 14 / weak 5 / giant 24, with a green slash. Unverified whether the enemies' own attacks deal damage once switched.
+- **Scythe:** sweep scale 1.3 / reap 1.5 / sig 1.6; hit r 1.5 / 1.9 / 2.9.
+- **Grave Leap:** no RockFormEffect, no crater at the start; MakeHand cracks the floor only at scale ≥ 1 (Grave Hands).
+- **The user's test profile:** alchemist.wins=1 and necromancer.wins=1 were written into its progress file (backup .bak beside it), so both pages and the robe are open from startup. Test mode doesn't save, so they stay.
+
+## v2.4.62: Revenants side with you, ghost skins, a new Nigredo
+- **Why they killed each other:** StatManager.LoadData builds the enemy categories from the enemy file. Every list that hits AllyHurtBox or EnemyHurtBox also gets FFAHurtBox; "EnemyOnly" (Mind Control's category) swaps AllyHurtBox for EnemyHurtBox but keeps FFA. SetAffiliation(false) gives the ally FFA hurtbox names, so allies hit each other. Infos set before the switch keep the "Enemy" list (AllyHurtBox: you); the Super Knight's lunge box is set up in its state's constructor.
+- **RevenantCollisionPatch** (Attack.CheckCollision prefix, Priority.First, only while Necro.Risen has any):
+  - **A Revenant attacking:** never another Revenant or a non-Enemy (you, your summons). On a real enemy, EnemyHurtBox / EnemyFloorContact are added to a stale target list.
+  - **A Revenant being hit:** never by your side (a Player, a non-Enemy entity, or a "Player*" category).
+  - **Logs (once each):** `NECRO revenant blow: ...` and `NECRO revenant claw: ...`.
+- **Summons:** Revenant.Start removes availableEnemySkillsDict keys containing "Summon" (the Super Knight's Knights came back hostile).
+- **GhostSkin (NecroGhost.cs):** works on any palette-indexed sheet.
+  - **Slots:** palette width / 2 (2 px per slot, like the wizard sheet). The sheet is scanned for unused slots, up to 5, which get eye / rim / wisp / bone / bone-dark colours.
+  - **Palette:** every colour is mapped by luminance onto an 8-step spectral teal ramp. It's cached per original palette and enforced in LateUpdate (the original is put back OnDestroy).
+  - **Frames:** repainted in slot space, changing only the red channel:
+    - burning eyes: interior dark pixels in the top fifth (the row with the most when more than 8);
+    - a glowing rim: outer-edge dark pixels above the fade;
+    - a fade: the bottom 34% dissolves with Bayer dither plus a column wave, into wisp-slot pixels;
+    - on the giant, 8 pad rows of bone horns.
+
+    Cached per sprite + giant.
+  - **Tint:** Revenant.Tint gives skinned parts a near-white tint (SkinnedGhost) and others the old green.
+  - **The giant:** no floating helm any more. It gets an outline colour, and its flame alpha is 0.45.
+- **Nigredo** (ExpansionWave6) runs in four beats:
+  1. A vignette (NecroArt.Vignette, a 256px smooth overlay with hole radius 0.1, at sortingOrder 32000) and two circles. The black sun (Suns, 64px ×6) grows over 0.9s while Tendrils (18×44 ×6) rise round the edge and Drain pulls wisps in.
+  2. The collapse (0.14s, vignette 0.95), then HitStop 0.12.
+  3. Detonation: a hit (16 / 22), 3 DarkRings (64×32 ×5), a big skull puff, 7 ChaosGeisers, a nova, bursts, Stagger, Blackened, Doom and gold rot.
+  4. Blight: a BlightPools (48×24 ×3) floor pool at sortingOrder -32000 for 3.2s / 5s, Dooming 1 stack every 0.6s.
+- Unchecked in game.
+
+## v2.4.63: Revenant damage made visible, the full ghost look, NECROMANCY.md
+- **The 2.4.62 log** showed Revenant blows and claws landing, but only on TrainingDummies, which reset their health. EnemyOnly infos have showDamageNumber off.
+  - RevenantCollisionPatch now sets showDamageNumber / showDamageEffect on a Revenant's hits on enemies.
+  - `Necro.Verify` logs the target's health before and 0.35s after the first 3 blows and the first 3 claws (`NECRO revenant blow|claw ...: its health A -> B`).
+- **GhostSkin:** every sheet reported 0 free slots (Ghoul 9, Knight 49, Rogue 44, Lancer 57, Archer 44), so eyes, rim, wisps and horns were skipped.
+  - Parts without a free slot now borrow the existing used slot whose mapped luminance is closest: eyes the brightest; rim 0.66; wisp 0.42; bone 0.86; dark bone 0.4.
+  - SheetInfo.FreeCount: only truly free slots get custom palette colours.
+- **Nigredo's description** cut to three short sentences, and its signature line to a few words.
+- **NECROMANCY.md:** the theme bible and building guide. It covers the pillars (Doom / Rise / Burst / Rot), colours and motifs, a code map, a new-arcana checklist, art rules, the traps (FFA, stale infos, summons, numbers, dummies), Ossuary hooks (hostile GhostSkin, N: ports), and alchemy vs necromancy. Read it before any necromancy work.
+
+## v2.4.64: the hang catcher
+- **The user's report:** a whole-game hang on opening the Hub's loadout book (SpellBookUI main page). LogOutput.log ended at the Hub arrival with no error, no Unity crash file and no Windows hang event.
+- **Checked by reading, no loop found:**
+  - AlchemyPage, AlchemyBook, AlchemyElement.Refile / Sync;
+  - Arcanos' LibroElementos (all its backward branches are bounded);
+  - the icon Bresenhams.
+- **HangWatch (HangWatch.cs, TestMode only, started in PatchWhenGameReady):**
+  - **Heartbeat:** Plugin.Update calls HangWatch.Beat().
+  - **Watched methods:** every declared method of SB* / SpellBook* / IconManager / NewSpellHandler, Arcanos' LibroElementos / ElementosNuevos, and AlchemyBook / AlchemyPage / AlchemyElement / NecroElement / AlchemyIconArt / TomiInfusion. Updates, getters, setters and lambdas are skipped. Each gets a prefix / postfix noting start and finish in a 64-entry ring.
+  - **The report:** a background thread writes BepInEx/osi.wol.hybridbosses.hang.txt after 5s without a beat. It lists the methods still running and the last 64 starts and finishes.
+- **AlchemyArt's float Line** returns when steps < 0 or > 4096 (RoundToInt(NaN) = int.MinValue would spin for billions of steps).
+
+## v2.4.65: the stuck spellbook
+- **The cause** (found with WriteUnityLog = true in the user's BepInEx.cfg; the original is BepInEx.cfg.bak): `KeyNotFoundException` in `SBPlayerPageUI.Load`, from `SpellBookUI.SetFocus` ← `Activate` ← `PlayerRoomUI.OpenSpellBook` ← `SpellBookNpc.Exiting`.
+  - `SpellBookUI.SetEquipSlots` fills `sbRef.playerSkillSlots` (SkillEquipType → slot) and `plTypeSkillDict` from assignedSkills[0..3]: isBasic → Basic, isDash → Dash, isSignature → Signature, else Standard.
+  - Load reads all four types, so a type with no slot (two basic-flagged arcana, a non-signature arcana in the signature slot) threw on every open. The book stayed up and the game kept running.
+  - It wasn't a full hang: the 2.4.64 HangWatch wrote nothing, correctly.
+- **BookSlotGuard** (SBPlayerPageUI.Load prefix) fills a missing type with its own index, or the first unused slot. It logs once: `BOOK slots filled in (...); your first slots: [i id flags]`, which will show which arcana broke the sort.
+- **BookSlotTypeGuard** (SetEquipSlots postfix) does the same for playerSkillSlots and plTypeSkillDict.
+- **Root cause not confirmed:** which loadout produced the gap. Suspect a basic-flagged mod arcana (XBasicState) in the standard slot. Read the BOOK line in the next log.
+
+## v2.4.66: the stuck spellbook, second pass
+- **The 2.4.65 log:** a NullReferenceException in SBPlayerPageUI.Load, with no BOOK line. BookSlotTypeGuard had silently pointed the missing type at a slot that was EMPTY, and Load then read `assignedSkills[slot].skillID`. So the real problem is empty entries among assignedSkills[0..3] (the KeyNotFound was the same thing: SetEquipSlots skips null slots).
+- **BookSlotGuard (Load prefix):** when any type has no slot, its slot is empty, or the player's inputDevice is null, Load is done here instead. Icons go in for the filled slots only, prompts only if there's an input device, and the original is skipped. It logs once: `BOOK your loadout has a gap ...` with the player, input, every slot (EMPTY / id / flags) and the type map.
+- **BookSlotTypeGuard:** a missing type now only takes a FILLED slot no other type uses, and logs `BOOK no <type> arcana ...` once.
+- **Suspected source (unconfirmed):** Tomix in a run sacrifices an equipped arcana with `Player.RemoveSkill` (Infusion.cs), which leaves an empty equipped slot. The game never expects one, and the Hub book can't show it. If the BOOK line shows EMPTY slots, fix it at the source: refill the slot from stock, or keep the sacrificed arcana's slot filled.
+
+## v2.4.67: the element page scrolls
+- **The 2.4.66 log** showed the cause of the stuck book: `BOOK no Signature arcana ...`. The user's slots were [0 XGraveHands] [1 XQuicksilver dash] [2 WindSlashBasic basic] [3 EMPTY] [4 EMPTY] [5 XReaperScythe basic signature].
+  - SetEquipSlots walks all six slots (the later Basic overwrote the earlier). The book let a basic mod arcana into the signature slot, and Grave Hands into slot 0.
+  - The guards cover it. Root cause (the book's slot filtering for LegendAPI / mod arcana) not fixed.
+- **BookScroll** (SBElementPageUI.SetElementEntries postfix; Arcanos' AntesDeElegir and vanilla both call it after a selection):
+  - **Rows:** the direct children of eleTrans that hold an eleTextDict text. Each one's first-seen localPosition is its "home", and they're ordered by home y.
+  - **Scrolling:** with more than 9 rows, a per-page `top` keeps the selected row within 9. Row i takes the home of slot i - top, and rows outside are SetActive(false).
+  - **Arrows:** "^" / "v" are copies of an ElementCounter text, half a step past the first and last slot shown.
+
+## v2.4.68: no basics or dashes in the signature slot
+- **The rule:** SpellBookUI.LoadInfoSkills(Signature) lists every unlocked arcana with hasSignatureVariant && signatureUnlocked, without checking isBasic / isDash. LoadEleSkillDict fills eleOverdriveDict (each element's signature list) the same way. The game's basics and dashes have no signature variant; AlchemicalState sets hasSignatureVariant = true for all of the mod's, including XBasicState / XDashState.
+- **SignatureSlotFilter (AlchemyBook.cs):** basics and dashes are dropped from:
+  - eleOverdriveDict (a LoadEleSkillDict postfix at Priority.Last, and a LoadSpellPage prefix, since LegendAPI refills it);
+  - infoSkillList and the infoEleSkillTupleList Seconds (a LoadInfoSkills postfix, Signature only).
+
+  Any basic or dash with isSignature set has it cleared (old loadouts). hasSignatureVariant itself is unchanged, so the info page still shows their signature line.
+- The book guards (BookSlotGuard / BookSlotTypeGuard) stay as the safety net.
+
+## v2.4.69: the direction is stage swaps; the Haunted stage (v1)
+- **The user's decision:** any regular stage can be swapped for a themed version of itself. The three official swaps are Chaos, Haunted (necromancy) and Athanor (alchemy), each with derived enemies, giants, a rival and a shifted Council (element-specific custom sprites per member per swap). Radiant / Prism leave the stage roll (Arcanos compatibility only; possibly a mod-owned Radiance later). Infused / Pure stay. EXPANSION_PLAN.md section 0 has the whole model and the order of work; NECROMANCY.md section 5 the Haunted hooks.
+- **StageVariant.Necro** (appended to the enum):
+  - **Variant info:** `NecroStage.Info` with Prefix "Chaos" (rivals and catalog stay safe), StageTitle "Haunted", the "Necro" ramp tiles (RampKey, so decorations are twinned too), green LightTint and a dark green board square.
+  - **Roll:** `Variants.Split` weighs `StageVariants.NecroShare` (0.35) first, with or without Arcanos.
+  - **Wiring:** `CastPool(Necro)` → NecroPorts.Kit; `ElementRamps.ForVariant` → "Necro"; ElementColorName / ElementColor "Haunted".
+  - **Council:** `ChaosRun.TierVariant` skips Necro (no shifted Council yet).
+  - **Rival:** RivalEvent forces RivalMode.Necromancer on the stage (not for archon, forced mode, echo or grudge portals).
+  - **Test keys:** Shift+F11 cycles Chaos → Necro → Radiant...; Alt+G = `ChaosStages.ForceHere(Necro)`.
+- **GhostSkin styles (NecroGhost.cs):** `SkinStyle` (Ramp, or Metal / Skin / cloth by HSV class: sat < 0.2 metal; hue < 0.12 or > 0.95, sat < 0.62, v > 0.42 skin; the rest cloth). Each style also sets the part colours, Fade / Rim / Ragged and Alpha.
+  - **Caches:** palettes per palette + style; frames per sprite + style id + giant.
+  - **OwnTint:** stage enemies set their own alpha.
+  - **Ragged:** 0–3 bottom rows torn per column.
+  - **The styles:** Ghost (Revenants, unchanged), Wraith, Shade, GraveKnight, BoneMage, Gravecaller, Plague.
+- **NecroStage.cs:**
+  - **Arming:** `Arm` (ChaosArmed, VariantMark, a style by class, one N: port at cooldown ×1.6), called from ChaosEnemies.Arm / ArmRegular. The late-spawn patch runs for every enemy kind on the stage.
+  - **Giants:** `ArmGiant` (Wraith + Giant horns, Toll and Hands, GiantIntro "Haunted"), from ChaosGiants.Apply.
+  - **Hostile ghosts:** `OnDeath` (from NecroDeathPatch before Necro.OnDeath): 22%, at most 4 at once, not when Doomed. A 1.1s circle telegraph, then `NecroStageGhost`: 40% health, no loot, BossEventEnemy, Wraith style, gone after 12s.
+- **Unchecked in game:** how each style looks on the real sheets; Coffin / Cyclops (engine-look) sheets under the skin.
+
+## v2.4.70: Quicksilver rebuilt; the Ossuary goes custom-art; the art dump
+- **Quicksilver Lance:**
+  - **Why it didn't cross chasms:** the dash moved the transform while the player's `preventFallCollider` (the circle that keeps you out of pits; vanilla dashes switch it off in BaseDashState.OnEnter) stayed on. `Fall.Update` also checks pits unless `Entity.airborneStat` is set.
+  - **Now:** `p.airborneStat.Modify(BoolVarStatMod "HB_QuicksilverAir", true)` and `TogglePreventFallCollider(false)` during the streak, then both undone in a finally. TogglePreventFallCollider(true) only re-arms when not over a pit, so landing over one falls, as vanilla does.
+  - **Path:** OverPits linecasts with layerAllWallAndObst minus any layer named *Pit* / *Fall*.
+  - **Look:** the body goes alpha 0. A TransmuteArt `MercuryLances` (32x16 ×4, chrome ramp, horizon band, bulb and spear tip, a rippling tail shedding beads) is rotated to the direction, with ghost after-images every 0.02s and a silver slash on each enemy pierced. `MercurySplashes` (28x16 ×5) plays at both ends. Range 6.8 / 9.
+- **The Ossuary:** the user wants real custom sprites, not recolours, so the 2.4.69 Haunted stage became the Ossuary, a placeholder for custom art.
+  - `NecroStage.Rolls` = false (Split ignores it); Alt+G still forces it. The title is "Ossuary", and GiantIntro / ElementColor key "Ossuary".
+  - The art plan is in EXPANSION_PLAN.md section 4: the dump, then the crypt tileset per tile class, props, enemies drawn by us frame-mapped onto host animations (Grave Knight pilot on the Knight), the Bone Colossus, the Banshee / Bone Hound, and the Bone Wyrm Magus. Then Rolls turns on.
+- **ArtDump (Alt+D, ArtDump.cs):** writes to BepInEx/hb_dump/<scene>/:
+  - every loaded TileSet (static TileSet.tileSets): the atlas PNG, plus a txt listing every int / int[] tile field with each id's atlas cell. The cell comes from GetUVFromTilePosition(Vector2(id % width, id / width)), as top-left pixels.
+  - every enemy part's sheet: the index PNG, the palette PNG, a colour decode with its _PaletteIndex row, and its frames from Resources.FindObjectsOfTypeAll<Sprite> filtered by texture (rect, pivot, ppu).
+
+## v2.4.71: the Ossuary's crypt tileset; one Ossuary per run
+- **The dumps (Alt+D, all five stages):** every stage tileset is a 512x512 atlas of 16px cells, 32 columns, with the same class layout. Earth example: wall rows overlay (y0), top (16), mid (32), lower (48); floors 64–112; platforms 208–256; platform walls 272–304; pits 304. Props fill the right half.
+- **OssuaryArt.cs (`#region pure`, previewed by tools/ossuary_preview.ps1 -Atlas / -Classes on a dump: the repainted atlas plus a mock room):**
+  - **Painting:** `Paint(Role, id, orig ARGB paper-coords)` per role, with the original alpha kept. The fade roles (PlatTopWall, PlatMidWall, Pit) multiply by the original's luminance over its max, keeping the game's fade to black. PlatTop gets a crumbled rim beside transparent pixels.
+  - **The roles:** Floor / FloorVar (inlay, 1 in 4 floor ids) / FloorTop, Left, Right, Corner (shadow), Cap / CapSide, WallTop (niche and skull), WallMid (ossuary rows: femur, two bones, skull and bone, two skulls, a sunk bone), WallLow (ashlar, moulding, candle or wax), PlatTop, PlatTopWall (stone course over strata), PlatMidWall / Pit (strata).
+  - **Ramps:** Stone (walls), Flag (floors, warmer), Dirt, Bone, Violet, Ecto, wax.
+  - **Class to role:** `Classes` (first match wins; Skip for black, transparent, overlay).
+- **Runtime:** in ChaosStages.RecolorTexture with v.Name "Necro", `OssuaryArt.CellsFor(src)` finds the TileSet whose material uses the texture and maps ids to cells (x = id % width × tileWidth, from the top). It paints a copy of the original, runs the ramp loop on the whole atlas, then copies the painted cells back, logging `OSSUARY tiles: N cells`.
+- **One per run:** `ChaosRun.IsOssuary(tier, stage)` (seed hash < OssuaryChance; tier h2 % 3, stage (h2 / 3) % RegularStages) is checked first in VariantOf. Split's Necro share is 0, and NecroShare is "No longer used". The title patch gives "The Ossuary" for Necro. `NecroStage.Rolls` stays false until its enemies, giant and boss are drawn (Alt+G to test).
+
+## v2.4.72: the Grave Knight (the first enemy drawn by us)
+- **Knight sheet** ("Knight", 512x512, 48x48 frames with some 64 / 80 tall, ~30 frames; palette 98x18 = 49 slots, 9 rows). Slots by part (from a lit-group render of the dump):
+  - 1 outline / visor black; 2–5 horns; 6–8 visor rim; 9 unused (now rust); 10 hilt; 11–12 blade;
+  - 13–16 dark armour (16 freed for eye glow); 17–19 plate; 20–25 pauldrons; 26–28 dark lines; 29–32 belt;
+  - 33–34 trim; 35–37 tabard; 38–43 greaves; 44–47 hands; 48 background (palette alpha 0).
+- **GraveKnightArt (`#region pure`):** `Colours()` gives 49 slot colours. `Edit(slots, w, h, seed)` works in paper coords, with -1 for clear (the background slot counts as clear):
+  - **Skull:** outline pixels inside the visor rim's box, not on the edge, become bone, with green sockets, a nose and teeth.
+  - **Rust:** 3x3 block patches on the plate and greaves.
+  - **Bone:** cracks in the pauldrons.
+  - **Tabard:** holes, and its lowest rows torn per column (0–3).
+  - **Blade:** edge notches.
+- **DrawnSkin:** a palette per original palette texture (all rows set to the design's colours, palette alpha kept). Frames are redrawn the first time shown (R = slot value, clear = slot 48), cached per sprite, and swapped in LateUpdate.
+- **Wiring:** NecroStage.Arm gives a DrawnSkin to any enemy using the "Knight" sheet (elemental Knights included); the others keep the GhostSkin placeholder.
+- **Preview:** tools/graveknight_preview.ps1 -Dump <hb_dump/Fire> draws every frame, original over new.
+
+## v2.4.73: the Bone Mage
+- **Mage sheet** ("Mage"; frames named SkeletonMage*, MageCast / Summon / PBAoE / Raise / Drop / Forehand / Backhand, SkelMageDead0-7; palette 88 = 44 slots). Slots (centroids in the idle frame):
+  - hood 23, 24, 30, 31, 36, 39, 40, rim 37; face void 35, eyes 29;
+  - shoulder spikes 22, 32, 38, 41, 42, 25; collar 9;
+  - front panel 10, 13, 17, 14, 12; chest shadow 33; belt 19, 34, buckle 28;
+  - skirt 8, hem 16, sleeves 26, 27; boots 0–6;
+  - magic swirls 7 (palette alpha 33, kept); unused 11, 15, 18, 20, 21 (freed: glow, rune, crown tip); background 43.
+- **BoneMageArt:**
+  - **Skull:** in the face void round the eyes, inset one pixel: brow, cheeks and teeth, with dark sockets beside the eyes and a nose.
+  - **Crown:** a band at hood top + 3 with three spikes (2 / 4 / 2), only when the figure stands 26+ px tall (not on the death slump).
+  - **Robe:** moth holes, runes every 4 rows down the panel's middle, and the hem torn 0–2 rows per column.
+- **DrawnSkin** gained a `Background` field and `WearBoneMage`. NecroStage.Arm gives it to enemies using the "Mage" sheet.
+- **tools/drawn_preview.ps1** (replaces graveknight_preview.ps1): `-Art <X>Art.cs -Sheet <dump sheet prefix> -Dump <folder>`.
+
+## v2.4.74: the Wraith Archer
+- **Archer sheet** ("Archer", one sheet for the body frames and the separate pull-arm / bow / release sprites; palette 88 = 44 slots). Slots:
+  - hood 23, 24, 30, 31, 36, 39, 40, rim 37; void 35, eyes 29;
+  - mantle 22, 25, 14, 10; tunic 26; faint highlights 7 (palette alpha 33); belt 27, 33, 38, 28, 34, buckle 32;
+  - trousers 8, 12; legs 0–6; bow wood 17, grip 19, tips / string 9, 13;
+  - unused 11, 15, 16, 18, 20, 21, 41, 42 (now wisp 41, rim 42); background 43.
+- **WraithArcherArt:**
+  - **Everything:** colours plus `Alphas()` (the palette's alpha per slot: hood 235, shroud 220, legs 170, wisp 135).
+  - **Body frames only** (w ≥ 40, ≥ 24 tall; the small arm / bow sprites take the colours only): a rim on the hood / shroud outer edges in the top half; the shroud torn 0–2 rows per column; below 58% of the height, a dissolve into wisps (Bayer + column wave).
+- **DrawnSkin:** an `Alphas` field (the palette alpha per slot) and `WearWraithArcher`. NecroStage.Arm handles the "Archer" sheet. drawn_preview.ps1 blends the palette alpha and calls Alphas() when a design has it.
+
+## v2.4.75: the Shade, the Gravecaller, the Plague Ghoul
+- **OssuaryCastArt.cs holds three pure designs** (preview with `drawn_preview.ps1 -Art OssuaryCastArt.cs -Part 0|1|2`; the regex picks "#region pure", so never write that phrase in a comment):
+  - **Shade on "Rogue"** (44 slots):
+    - slots: cloak 10, 14, 23, 24, 30, 31, 36, 37, 39, 40; void 35, eyes 29; chest 26; straps 38, 32, 41, gem 22; daggers 27, blade 33, handle 42; legs 0–6, 8, 12, 16; slashes 7; free 9 (smoke), 11 (rim), 13, 15, 17–21, 25; background 43.
+    - edits: slit eyes, a rim-light where the left or upper neighbour is empty, smoke puffs off the side edges, the lower third dissolving to smoke. Alphas: cloak 235, legs 160.
+  - **Gravecaller on "Summoner"** (256 sheet, 43 slots):
+    - slots: mitre 5–12, gem 13–15; void 1, eyes 0; collar 16, 17, 2, 21; robe 22, 24, 3, 4; sleeves 18, 19; clasp 25–27; skirt 28, 29; belt 30, 31; hand 32, 33; pages 34–36, 41; cover 38–40; free 20 (glyph), 23, 37; background 42.
+    - edits: glyphs on the pages; the skirt hem torn, with dirt above it.
+  - **Plague Ghoul on "Ghoul"** (9 slots):
+    - slots: flesh 0, 1, 2, light 6; white rim overlays 3–5 (palette alpha 56 / 90 / 109); eyes 7; background 8.
+    - edits: a ribcage centred under the head (6 rows, 3 ribs, a breastbone), pustules, ooze drips below.
+- **Wiring:** DrawnSkin.Wear* for Shade / Gravecaller / PlagueGhoul; NecroStage.Arm picks them by sheet. Lancer, Coffin and GhoulLarge keep GhostSkin.
+- **The user's plan:** once the Ossuary's boss is done, the Ossuary sometimes fully replaces the Earth stage (EXPANSION_PLAN section 4, step 8).
+
+## v2.4.76: the Bone Colossus
+- **The sheet:** no "superknight" sprite exists in the bundle (only supergolem). The Super Knight uses the "Knight" sheet scaled up (the 2.4.63 log's ghost sheet line covered it).
+- **BoneColossusArt (pure, same 49 Knight slots):**
+  - **Colours:** horns bone, cleaver bone, pauldrons bone, belt vertebrae, shroud violet, legs and hands bone, runes on 9, soul-fire on 16.
+  - **Edits:**
+    - the skull face, as on the Grave Knight;
+    - horn tips grown two pixels;
+    - a ribcage replacing plate pixels within ±4 of the belt's centre x, between the visor rim's bottom + 2 and the belt top (breastbone, alternating ribs, a 2x2 soul-fire);
+    - skull pauldrons: flood-filled pauldron components of 14+ px get sockets (glow or dark) and a jaw;
+    - green cracks on bone limbs; holes and a 0–5 row tear in the shroud;
+    - runes on inner blade pixels.
+- **Wiring:** NecroStage.ArmGiant now gives DrawnSkin designs by sheet (Knight → BoneColossus, Mage / Archer / Rogue / Summoner → their designs), else the GhostSkin Wraith giant. DrawnSkin gained `Outline` (a Color? set on the mini-boss outline each frame); the Colossus's is green.
+
+## v2.4.77: the Bone Wyrm Magus
+- **Sprite:** NecroArt.Wyrm (pure, 96x96, 11 frames, facing right, bottom row first), previewed in necro_preview.ps1. Frames: 0–3 hover (wing 14 / 2 / -16 / 2), 4–5 cast (staff up, jaw open, fire), 6 hurt, 7–10 death (fall 0.25–1, wings fold, a bone heap).
+  - **Drawn in parts:** WingL (bone arm, four fingers, a membrane sagging between them, torn); a robe with soft folds, bone trim and wisps; ribs, a vertebrae belt, neck and skull pauldrons; the dragon skull (cranium, wedge snout, hinged jaw, teeth, brow and eye, swept horns, crest); the staff with a claw head and orb.
+  - **Finish:** a dark outline, then green glows.
+  - WyrmSprites() pivot (0.47, 0.02).
+- **TransmuteArt:** BoneDragonHeadSprite / BoneDragonSegmentSprite (the dragon pieces on a bone ramp).
+- **BoneWyrm.cs:**
+  - **BoneWyrmFight.Run** (a CouncilSpecial.BoneWyrm, picked when `TierHasOssuary(tier)`; Alt+W forces it): host = Rivals.Spawn(at, "Earth", Hard) with mk.Necro (the N: kit) and NoChest, HP override 2600 + 500 × tier. Then BoneWyrmBody, Rivals.Intro, BoneWyrmKit and lines. On the win: Unraise, NecroPorts.Unraise, "wyrm.wins", NecromancerRival.Prize and a card.
+  - **BoneWyrmBody:** hides the host's SpriteRenderers every LateUpdate and draws its own, with a lift (0.5; 1.1 in phase 2) plus a bob, and a ground shadow. The frame comes from the host's FSM state (Dead → death frames, Hurt or flash → 6, Arcana* / Cast / Attack or CastFor → 4–5, else hover). It faces the player and flashes red on a health drop.
+  - **BoneWyrmKit** (cadence ×0.66 in phase 2, which starts at 50% with a nova and a card):
+    - Breath every 6s: 5 warned spots toward the player, ChaosGeiser tinted green, AlchemyPorts.Hit 22 Fire.
+    - Dragons every 9s (1, or 2 in phase 2): a bone head plus 7 segments weaving along the line, a hit of 18 on touch, shattering on walls.
+    - Legion every 13s: 2 or 3 portals spawning a Knight (Grave Knight DrawnSkin) or a SkeletonMage (Bone Mage), BossEventEnemy, four alive at most.
+- **Unchecked in game:** the host's state names for the cast frames, the sprite's scale (0.85) against the room, and the dragons' sorting.
+
+## v2.4.78: the Wyrm's redesign; the Council's sheets in the dump
+- **The user's feedback on 2.4.77's Wyrm:** not what they had in mind. "Think about how Freiya looks but instead it's an anthro bone dragon lich": Freiya's upright, elegant Council silhouette with a dragon skull, bone, a lich's robe and folded bone wings.
+- **The plan:** derive from the IceBoss sheet part by part (the DrawnSkin method), and host the fight on an IceBoss spawned from its prefab (as Ouroboros.Spawn does) with her attacks tinted necro, plus the Wyrm's own spells.
+- **ArtDump.Bosses:** Alt+D now also loads each CouncilSpecials.Members prefab (ChaosBundle.Get) and dumps every SpriteRenderer's sheet (shared material's palette and index) into hb_dump/Bosses. The enemy and boss dumps share DumpPart(dir, kind, sr, doneTex, live).
+
+## v2.4.79: the Bone Wyrm Magus on Freiya's frames
+- **WyrmLichArt.cs (pure, `#region pure`):** `Repaint(Color32[] src, w, h, seed)` classifies each IceBoss pixel by HSV:
+  - Line, Ice (the crown, or Drip low in the frame), Coat (teal), Skirt (dark), Gem (bright gold), Gold, Sleeve (grey), Hand, Skin.
+  - It redraws them as: a bone crest (faceted, dark horn edges), a violet robe, a dark gown, tarnished gold, an ecto gem, ribbed bone sleeves, bone hands, a bone skull with green sockets and fangs, and ecto drips.
+  - On body frames (height ≥ 30) it tears the gown's hem into wisps and draws folded bone wings behind the shoulders (from the coat's bounding box), only on transparent pixels.
+- **TrueSkin (in WyrmLichArt.cs):** the full-colour counterpart of DrawnSkin.
+  - In LateUpdate it checks every child SpriteRenderer whose sprite's texture is named `SheetName` ("IceBoss").
+  - Each frame is built once and cached per sprite instance: RobeArt.Sheet, then the frame in paper rows, then Repaint, then Sprite.Create with the same pivot and ppu.
+- **BoneWyrmFight.Run:**
+  - The host is `ChaosBundle.Get(CouncilSpecials.PrefabPath("IceBoss"))`, instantiated as Ouroboros.Spawn does, with BossEventEnemy, TrueSkin and `VariantMark.Set(boss, StageVariant.Necro)` (her attacks take the Necro tint through Variants.AttackVariant).
+  - After two frames: an HP override (2600 + 500 × tier), the health bar renamed with `SetName(Title)`, then ExitIntro, plus a nudge out of any Intro state after 5s.
+  - Her own death never runs (a Council member's death touches the room). At ≤ 4% health she's made invulnerable and disabled, the bar is destroyed, she leaves GameController.enemies, collapses in bone motes and is destroyed; then the prize and done(true).
+- **BoneWyrmKit:** unchanged spells, breath every 9s (×0.66 in phase 2), mouth at +1.5 up. BoneWyrmBody and the rival host are removed.
+- Not yet verified in game: whether every IceBoss renderer uses the "IceBoss" texture (other sheets stay as they are), and how her attack tint reads.
+
+## v2.4.80: the Wyrm distinct from Freiya; necromancy only; no laugh
+- **The user's notes on 2.4.79:** keep the clothing, but turn the ice crown into actual horns of a different shape. It must cast no ice attacks, only necromancy, and must not laugh like her.
+- **WyrmLichArt.Repaint, horns:**
+  - Ice pixels, plus outline pixels inside the crown box above the face, are cleared.
+  - The face is the Skin pixels in rows iy1-2..iy1+8 within the crown's x range (so hands don't count). Without a face (back views), the cleared crown below hy-2 is filled as the back of the skull.
+  - Then it draws a bone brow dome, a short central spine, and two quadratic-Bézier horns per side (base to knee hw + 0.75·span to tip, span 9–13). They're ridged every 1/7, lit on the outer side, with darker tips, and outlined.
+  - The wings are slimmer (spars 0.75 / 0.55 / 0.5, darker bone, top joint 6 up).
+- **TrueSkin.Swap:** a sprite-name prefix maps to another frame of the same texture (`IceBossLaugh` → `IceBossIdle`), found through Resources.FindObjectsOfTypeAll and cached.
+- **BoneWyrmKit is its brain:**
+  - `Current` is set in Awake; the kit is added (disabled) right after TrueSkin and enabled after the intro card.
+  - It casts every 2.2s (1.5s in phase 2) in an 8-step rotation: Darts, Hands, Breath, Dragon(s), Darts, Legion, Hands, Toll. It uses NecroPorts.Cast with the NecroPorts.Kit(4) defs on the boss.
+  - Every third turn it takes a GraveStep instead, if the player is under 3.5 or over 10 away: a fade-out in motes, then a blink to about 6 from the player (X.Walled + GetAvailableNearbyLocation).
+  - Poses come from her animator if it has the state (Point<Face>, TwoHandCast<Face>, RainbowCast<Face>, Summon, MultiCast, CrossArmCast, Cast), then "Idle". Casting pauses during Hurt / Dead / Frozen / Intro.
+- **Patches:**
+  - `BoneWyrmNoIcePatch` (Boss.TransitionToNextState prefix) refuses her next attack and puts her in Idle.
+  - `BoneWyrmNoIceStatePatch` (FSM.ChangeState prefix) turns any "IceBoss…" state for its FSM into "Idle".
+  - `BoneWyrmNoLaughPatch` / `...DistPatch` skip SoundManager.PlayAudio / PlayAudioWithDistance for "IceBossLaugh" and "IceForm" while it's here.
+- **Freiya's FSM, for reference** (IL of IceBoss.InitFSM):
+  - States: Intro, Outro, Idle, Dead, Ready, Hurt, IceBossWaterBarrage, IceBossIceSword, IceBossIceLance, IceBossWaterBomb, IceBossBlizzard, IceBossAquaBeam, IceBossIceDash.
+  - The laugh is the IntroState's "IceBossLaugh" sound plus the "Laugh" animation, which IdleState also plays.
+
+## v2.4.81: the Athanor (alchemy's stage): plumbing, tileset, curse
+- **The user's direction:** the alchemical stage with the Ossuary's treatment and custom enemy designs.
+  - Its enemies turn you silver (a slight slow), then freeze you as gold, and the next hit deals more.
+  - It swaps out Fire, Thunder, Wind or Water stages, with matching props and a tileset change.
+  - Its Council boss starts from the golem enemy's look, in an area-denial fight.
+- **StageVariant.Athanor** (appended to the enum) and **AthanorStage.cs:**
+  - Info (title "Athanor", ramp "Athanor": brass to gold in ElementRamps) and Rolls = false.
+  - IsAthanor(tier, stage): the seed ^ 0x3a7b0e15, AthanorChance (0.35); the tier is one whose `GameController.levelNameList[tier]` is in Hosts (Fire / Ice / Air / Lightning).
+  - Arm / ArmGiant (placeholders on the ramp plus AlchemyPorts) and Pool = AlchemyPorts.All().
+- **Wiring** (same spots as Necro):
+  - ChaosStages: VariantOf after IsOssuary, TierVariant skips it, RecolorTexture paints AthanorArt cells when v.Name == "Athanor", Arm / ArmRegular / ChaosGiants.Apply route to AthanorStage, the regular-enemy hook includes AthanorStage.OnStage, and the title is "The Athanor".
+  - Variants.Info / CastPool, RecolorEngine.ForVariant, Plugin AthanorChance plus the "Athanor" name / colour, RivalEvent (Alchemist mode on the stage), TestKeys Alt+J.
+- **AthanorArt.cs:** a copy of OssuaryArt's structure: its own `#region pure` with Role, Classes, RoleOf (a FloorVar circle 1 in 6) and Paint; runtime Cell / CellsFor / Repaint.
+  - Pieces: Checker (8px squares, so the checker continues across cells; brass grid on the cell's top / left edges; bevels, veins, sheen), Circle, Shadow, Cap, Pipe / Pipes, Panel, Wainscot, Footing.
+  - `tools/ossuary_preview.ps1` took a `-Art` parameter (default OssuaryArt.cs).
+- **AthanorCurse** (component on the player):
+  - Struck(): silver (5s, a ×0.82 moveSpeedStat mod, a silver tint), or Gild() when already silvered and not immune.
+  - Gild(): sets the shared lastAttack.freezeDuration to 1.4, calls `fsm.ChangeState("Frozen", true)` with `Gilding` true, then restores it. Brittle for 1.4 + 4s; immune for 7s.
+- **Its patches:**
+  - `AthanorCursePatch` (Health.TakeDamage on players): a Brittle hit takes ×1.5 and shatters (restored in the postfix). A landed hit whose AttackInfo.entity has VariantMark Athanor calls Struck.
+  - `AthanorGoldOverlayPatch` (FrozenOverlay.Freeze postfix) tints the overlay gold while Gilding, white otherwise (it's pooled).
+  - `AthanorQuietIcePatch` mutes IceSolidify / Frozen while Gilding.
+- **Not verified in game:** whether the player's Frozen state behaves with our lastAttack trick, and the tint while the palette shader is on.
+
+## v2.4.82: the Athanor's cast drawn
+- **AthanorCastArt.cs** holds six pure designs on the Ossuary cast's slot maps (v2.4.72–75). Preview with `drawn_preview.ps1 -Art AthanorCastArt.cs -Part n`; the dumps are in Fire for Knight / Mage / Summoner / Ghoul / FlameRogue_Rogue, and in Air for Archer.
+  - **0 AlembicKnightArt** (Knight, 49 slots): the visor's inner outline pixels become amber (9) with a glint (16) on the top-left row and bubbles. Rivets on brass (pauldrons / hands ≥ 22), enamel seams, and a gold ring on the tabard (r 1.6–2.6 round its box centre, 4.5 down).
+  - **1 AdeptArt** (Mage, 44): Frame 20 beside each eye pixel (the goggles), a gold circle and seam on the front panel (Gold 21), a gold hem (the lowest robe / hood pixel per column), and vials below the belt (Cork 18, Glass 11, Potion 15).
+  - **2 QuicksilverArcherArt** (Archer, 44): a sheen (16) every 6th diagonal on lit cloth (30 / 31 / 14), a rim (37) on upper-left edges, and droplets (41 / 42) under the mantle on body frames.
+  - **3 GildedThiefArt** (Rogue, 44): the face void becomes a gold mask (MaskLight 9 / Mid 11 / Dark 13), eye slits drawn sideways, a gold hem (15), coins (17) on the straps; slashes / puffs (7) dark bronze.
+  - **4 HomunculusBreederArt** (Summoner, 43): apron stains, note lines on the pages, and a flask beside the mitre (centre mx1 + 3.2, R 5.2; glass 20, fluid 23, homunculus 37, edge 1, cork 4, glints 15), only on empty pixels of frames 22+ tall.
+  - **5 LeadenGhoulArt** (Ghoul, 9): lead 0–2, gold 6, amber eyes 7, and gold patches in 3×3 blocks.
+- **DrawnSkin:** Wear* for each, plus `AthanorDesign(go)`, which picks by the sheet name. AthanorStage.Arm uses it (else the ramp). ArmGiant uses it with a gold Outline. Ghouls get no port.
+
+## v2.4.83: the Athanor Colossus and the Philosopher's Golem
+- **AthanorColossusArt** (Part 6 of AthanorCastArt.cs, Knight 49 slots): Fire 9 / Core 16 freed.
+  - The visor's inner outline becomes a grate (odd rows 14, else Fire / Core).
+  - Horn tips grown 2px (the top one soot-black), and a fire window in the plate between the visor and the belt (radius ≤ 3.4, a brass frame 23 / 25, rivets).
+  - Fire cracks in the greaves, rivets, scorch, and the blade dark (11) with a hot top edge (12 / Core).
+  - DrawnSkin.WearAthanorColossus (orange outline). AthanorStage.ArmGiant gives it to Knight-sheet giants, the other cast designs elsewhere.
+- **AthanorGolem.cs:**
+  - **GolemFight.Run** (CouncilSpecial.Golem; Pick checks TierHasAthanor after the Ossuary check; TestKeys Alt+Q, since Alt+K was taken):
+    - The host is `Enemy.Spawn("SuperMovingStatue")` (fallback MovingStatue) with BossEventEnemy, ChaosArmed and VariantMark Athanor, ×1.35 scale, an HP override of 2800 + 550 × tier, and dropLoot false.
+    - Then GolemLook (RecolorOrTint "Philosopher", a throbbing gold _OutlineColor, motes), BossBar.ShowFor, an intro card, lines, and GolemKit.
+    - On the win: "golem.wins" and AlchemistRival.Prize.
+  - **GolemKit** (pace ×0.7 in phase 2; every hit is AlchemyPorts.Hit, so the mark transmutes):
+    - MoltenGold every 5s: 3 / 5 warned spots, a hit of 20, and Pool(1.5, 9s), which ticks 7 every 0.6s (GolemArt.Pools, 48×24, 3 frames).
+    - Grid every 9.5s: 2.6u cells within 7.5 of the player, parity 0 then 1, warn plus a Squared circle, a hit of 18 after 1.2s.
+    - Lanes every 12s: 4 / 8 radial lines, spikes every 1.1u (AlchemyArt.Spike, Silver), a hit of 16, then 6 every 0.5s for 3s.
+    - Flood in phase 2 every 14s: two rings of pools (R and R + 2.2) round the spawn point; R goes from 8.5 down by 1 to 6. Pools last 11s.
+    - Clear() destroys every zone.
+- **ArtDump.EnemyPrefabs:** Alt+D also dumps MovingStatue, SuperMovingStatue, Lancer, Coffin, GhoulLarge, Cyclops, Blob and BlobSpitter from Enemy.enemyPrefabPaths into hb_dump/Prefabs.
+- **The "Philosopher" ramp** in ElementRamps: marble, gold at the top.
+
+## v2.4.84: the golem drawn; stone phases and gold rain; whole-element swaps
+- **The user's asks:**
+  - resprite the golem boss (the dump was in);
+  - its slam rains molten gold to dodge;
+  - stone phases that allow comboing after its attack sequence;
+  - the Ossuary and the Athanor each fully replace an element: both stages, the boss in the Council arena, everything drawn, the loading icons and a portrait of the boss.
+- **SuperGolem sheet** (hb_dump/Prefabs, full colour, Chaos/Sprite Diffuse Outline, 256², 13 frames up to 84 tall): slate tones r 41 / 55 / 70 / 84 / 107 (b ≥ r), red runes (255, 2, 44) and (158, 49, 67), and purple-grey face / joint tones.
+- **PhilosopherGolemArt (pure):** Repaint / RepaintCooled.
+  - Slate tones map to Marble (or Cooled grey).
+  - Thin dark seams, plus the lip of a wider seam under a lit block, become gold (cooled: a dark crack).
+  - Marble veins; spike tips (top 30%, exposed) gold.
+  - Runes white-gold / amber (cooled: embers); purple tones brass.
+  - drawn_true_preview.ps1 now sizes its cells to the largest frame.
+- **AthanorGolem.cs:**
+  - GolemLook adds a TrueSkin (SheetName SuperGolem or Golem, Swap null) and switches it to RepaintCooled (Name "PhilosopherGolemCooled") when `Cooled`. It also drives the throbbing outline on any material with _OutlineColor.
+  - **GolemKit.Sequences:** MoltenGold, Grid, Lanes (Flood every other round in phase 2, R 8.5 down to 6), then StonePhase (4.5s, or 3.2s in phase 2).
+  - **SetStone:** host.enabled false, anim.speed 0, EndMovement. GolemStoneDamagePatch gives ×1.35 on its Health while Stone. The last second flickers cooled / gold; on waking, a nova and a hit of 14 at radius 2.
+  - **Slams:** the "SuperGolemSlam" state entered (2s cooldown) calls GoldRain: 8 / 12 Drops, warned 1.1s + 0.08 × i, a teardrop (GolemArt.DropSprite) falling 9u, a hit of 16, and a 3.5s pool.
+  - escape / alert radii are 60 (the golem's FSM has GoBack). The golem has no Hurt state.
+- **Whole elements:**
+  - `IsOssuary` = chance and `NecroStage.IsHost(levelNameList[tier])` (Earth / Forest); `IsAthanor` = chance and the chosen host tier. Both cover every stage of the tier, and both Rolls are true.
+  - CouncilSpecialRunner.DrawArena applies `ChaosStages.Apply(true, Necro / Athanor)` once timeSinceLevelLoad ≥ 1.7.
+- **BossPortraits.cs:**
+  - Wyrm() is IceBoss prefab's largest IceBoss sprite through WyrmLichArt, the top 62%. Golem() is the SuperMovingStatue prefab (enemyPrefabPaths) through PhilosopherGolemArt, the top 60%. Each is cut square round the figure.
+  - SquareIcon gives the Necro page icon (or the skull mark) and AlchemyBook.PageIcon().
+  - ChaosBoardPatch puts the face on the tier's Council "Portrait" images and the icon on its squares.
+- **Not verified in game:** the board portraits, the arena drawing on boss floors, and the stone phase (whether a disabled host keeps its hurtbox).
+
+## v2.4.85: Necromancy and Alchemy as tiers of their own
+- **The user's reason:** the Athanor on Fire / Wind / Thunder would need three atlas redraws. Instead they're added to the pool: Earth, Fire, Water, Thunder, Wind, Necromancy, Alchemy.
+- **Where the order comes from** (IL): GameController.levelNameList is only written in its .cctor. `set_NextLevelName(value)` shuffles it in place (ListExtension.Shuffle), moves `value` to the front, then calls loadingScreen.gameProgressBoard.InitializeTierOrders. NextLevelLoader.GetCurrentTierScene reads levelNameList[tierCount].
+- **RunTiers** (in AthanorStage.cs), as a set_NextLevelName postfix:
+  - It keeps a chosen first scene, then makes a weighted pick without replacement from the 5 scenes plus "#Necromancy" / "#Alchemy". Necromancy excludes Earth and Alchemy excludes Ice; weights are 1 or the config value, and 0 when Rolls is false.
+  - It rewrites the list as the three tiers' scenes (Necromancy → "Earth", Alchemy → "Ice") followed by the rest, stores `KindOf(tier)`, and re-runs InitializeTierOrders. Log: `TIERS this run: ...`.
+- **Routing:** ChaosRun.IsOssuary = `KindOf(tier) == Necromancy`; AthanorStage.IsAthanor = `KindOf(tier) == Alchemy`; AthanorStage.Hosts = { "Ice" }. OssuaryChance / AthanorChance are "No longer used".
+
+## v2.4.86: Chaos as a stage of its own
+- **RunTiers.Kind.Chaos:** "#Chaos" plays on the "Lightning" scene, and excludes / is excluded by Lightning. Its weight is ChaosWeight. ChaosRun.VariantOf returns Chaos for every regular stage of that tier, after the Ossuary / Athanor checks.
+- **Random variant stages no longer roll Chaos:** `Variants.Split(r, stage: true)` gives Chaos a share of 0 and returns None when nothing else is unlocked. RandomVariant (rivals, rush, Council) is unchanged.
+- **ChaosArt.cs** (the AthanorArt structure; preview: `ossuary_preview.ps1 -Art ChaosArt.cs`). Pieces: Obsidian, Rift (inside = a crack bounded in the cell), ChaosStar, Shadow, Cap, Crystals, Fissured (eye 1 in 4), Seep, Abyss (stars kept bright through the fade). RecolorTexture paints its cells when v.Name == "Chaos", which includes the Corrupted Council's room.
+- **ChaosCastArt.cs:**
+  - Region 0 is the shared helpers: `ChaosCast.Hash`, and `Glitch` (rows from a given y shift ±1 when Hash % 5 == 0).
+  - drawn_preview.ps1 now always prepends regions without "const int Slots" and strips "ChaosCast."; designs are -Part 1..6.
+  - Void ramp: 0x120A1C … 0xA88AE0; glow 0x9A5CF0 / 0xC8A0FF; rose 0xFF6AD0; stars 0xE8DCFF.
+  - **1 VoidKnight** (Knight): Star 9, Light 16, the visor's middle row lit, stars in the tabard, rifts (33) in the plate, a frayed hem with specks.
+  - **2 ChaosMagus** (Mage): StarS 11, Sigil 18, Eye3 21 (a third eye above the pair), a star cross on the panel, stars in the skirt / hood shadow.
+  - **3 RiftArcher** (Archer): stars (41) in the dark cloth.
+  - **4 RiftStalker** (Rogue): a rim (11) on upper-left cloak edges, plus seed-free stars (9).
+  - **5 ChaosCultist** (Summoner): glyphs (20) on the pages, stars (23) in the skirt.
+  - **6 VoidGhoul:** light cracks (6).
+  - Every one glitches its lower third.
+- **Wiring:** DrawnSkin.Wear* plus `ChaosDesign(go)` by sheet. ArmRegular gives Chaos-type enemies the design (else the purple row). Non-Chaos-type enemies on the Chaos tier (ghouls) get the look only, and the regular-enemy hook includes PlannedVariant Chaos. Giants keep the purple row (a Chaos giant comes next).
+
+## v2.4.87: the Void Colossus and the Herald of Sura
+- **ChaosBossArt.cs:** pure designs; preview with drawn_preview -Part 0 / 1. Each has its own Hash (no shared helpers).
+  - **VoidColossusArt** (Knight): Rose 9 / Core 16 freed. One eye in the visor (Manhattan rings Core / Rose / 33 / 14), horns grown 3, a rift down the chest centre (Core with Rose edges, a wobble per 2 rows), stars (34) in the tabard, a deep tear, crystal blade edges.
+  - **HeraldArt** (Summoner, 43 slots): Star 20, Nebula 23, Rose 37 freed. Nebula blotches and stars on robe / skirt, extra eyes around the two, the book's slots made a spiral portal (rings 36 / 35 / 34 / 41), crown tips grown plus floating shards, a dissolving hem.
+- **Wiring:**
+  - DrawnSkin.WearVoidColossus (violet outline) and WearHerald (rose outline).
+  - ChaosGiants.Apply on Chaos: Knight sheet → Void Colossus, other sheets → ChaosDesign with a violet outline; otherwise the purple row as before.
+- **ChaosHerald.cs:**
+  - **HeraldFight.Run** (CouncilSpecial.Herald when `RunTiers.KindOf(tier) == Chaos`, picked after BoneWyrm / Golem; Alt+E):
+    - `Enemy.Spawn("Summoner")` with BossEventEnemy, ChaosArmed, VariantMark Chaos and DrawnSkin Herald.
+    - ×2.1 scale, HP 2400 + 500 × tier, dropLoot false, BossBar, then HeraldKit. Its arena is drawn Chaos (DrawArena).
+  - **HeraldKit:**
+    - host.enabled = false: the kit drives it.
+    - Orbs are our own sprites (HeraldSprites.Orb 7px / BigOrb 11px), moved in Update, capped at 260, removed past 20u from home. A touch within radius + 0.22 of the player's chest calls AlchemyPorts.Hit (a real hit, so dashes count).
+    - Cycles:
+      - phase 1: Spiral(3s, 3 arms) → Blink → Portals(3) → Rings(4) → Lances(2);
+      - phase 2: Spiral(3.5, 4) together with Portals(4), Blink, Rings(5) together with Lances(3);
+      - then Kneel (Spent: ×1.3 through HeraldSpentDamagePatch, tinted dim) and a ring of 16 big orbs as it rises.
+    - Blink: a fade, a spot 2–6 from home but 4+ from the player, then a fade back in.
+    - Poses: Summon / Cast / Hurt / Idle, if the animator has them.
+- **BossPortraits.Herald():** the Summoner prefab frame decoded through HeraldArt (slot → colour), the top 70%. The board shows it for a Chaos tier.
+
+## v2.4.88: the shifted Council drawn
+- **The Council sheets** (hb_dump/Bosses, full colour): FireBoss, IceBoss, EarthBoss, AirBoss, LightningBoss2. The gold trim (168, 123, 50) is shared by all five; AirBoss has a pure magenta (255, 0, 255) flower.
+- **ShiftedCouncilArt (pure):** `Draw(src, w, h, seed, member, theme)`, with `Repaint` using the public static Member / Theme for the preview.
+  - **Classify:** Fx (alpha < 200 or white) / Trim (h 0.08–0.12, s > 0.55, v 0.5–0.72) / Skin / Dark (v < 0.2), then the garment per member:
+    - FireBoss: reds;
+    - IceBoss: h 0.48–0.64 (robe and crown);
+    - EarthBoss: greens;
+    - AirBoss: greys (s < 0.1), with the magenta as trim;
+    - LightningBoss: yellows plus mid greys.
+  - **Recolour:** the garment's luminance stretched over the theme's 5-tone ramp (Prism uses hue bands); trim to the theme accent; Fx to ramp 3 / 4.
+  - **Motifs** on frames 30+ tall (see the file header).
+  - Themes: Fire, Water, Earth, Air, Lightning, Chaos, Radiant, Pure, Prism. ThemeOf(ElementType) / ThemeOf(StageVariant) (Infused → its first element); SheetOf(member); MemberOf(boss) by type chain.
+- **Wear(boss, theme):** a TrueSkin (SheetName = the member's sheet, Swap null, Name "Shift_<member>_<theme>") with a closure Repaint.
+- **CouncilCorruption.CorruptBoss** wears it (unless a TrueSkin is already there) instead of RecolorBody / PrismCycle / the tint; the outline colours still apply.
+- **drawn_true_preview.ps1:** -Member / -Theme set those fields; the output file is named <sheet>_<theme>_drawn.png.
+
+## v2.4.89: medallion portraits; shifted Masters on the loading board
+- **The user's note on the 2.4.88 board** (screenshots): the custom bosses' icons broke out of the circle or showed a wrong crop (the Wyrm showed a crystal piece). They want each portrait on a colour-matching background, masked to the circle, and the shifted Council designs on the loading board as well.
+- **BossPortraits rewritten:**
+  - `Medallion(like, key, bustFn, bg, rim)` builds a sprite the size of the board image's own sprite (`like`: same pivot / ppu). Inside it: a disc with a vertical gradient (bg to 60% bg), a rim (rim, then 55% rim), and the bust scaled by whole pixels (min of 1.55R / width and 1.7R / height), its top near the disc's top, clipped to the circle. Everything outside the circle is clear.
+  - The bust is a named idle frame redrawn, its top fraction of the figure cut out: IceBossIdle via WyrmLichArt (0.52), SuperGolemIdle via PhilosopherGolemArt (0.58), SummonerIdleDown via the HeraldArt slot decode (0.66). `Frame()` loads the prefab first, then finds the sprite by name on that texture.
+  - Disc colours: Wyrm 0x16302A / 0x7AE0A6, Golem 0x5A3E16 / 0xFFDC7E, Herald 0x241838 / 0xFF6AD0. Shifted Masters use ShiftedCouncilArt.DiscColours (ramp[1] / ramp[3]).
+  - Results are cached per key and size.
+- **ChaosBoardPatch:**
+  - The custom bosses' Portrait images get their medallions.
+  - A variant or infused tier's Master (found from circle.name containing a member id) gets `BossPortraits.Shifted(img.sprite, member, theme)`; the old ramp twin is the fallback.
+
+## v2.4.90: Radiance and Prism as stages of their own
+- **The user's asks:** Radiance and Prism as custom stages, with the WoL Arcanos dependency turned into an interaction.
+  - **Written down for later (EXPANSION_PLAN section 5):** shift the Masters into Alchemy and Necromancy; shift the Golem, the Wyrm and the Herald into the other elements; give shifted stages their own atlas designs in every aspect.
+- **RunTiers:** Kind.Radiance ("#Radiance" → the "Air" scene) and Kind.Prism ("#Prism" → the "Fire" scene), each excluding its host, with weights RadianceWeight / PrismWeight. VariantOf returns Radiant / Prism for those tiers.
+- **Split(stage: true)** gives Radiant and Prism a share of 0 too: a random variant stage is Infused / Pure only.
+- **RadiantArt / PrismArt** follow the ChaosArt structure; preview with `ossuary_preview.ps1 -Art RadiantArt.cs` (Air atlas) or `PrismArt.cs` (Fire atlas). RadiantArt's drop tiles stay fully bright: no fade, alpha 255. RecolorTexture paints them when v.Name is "Radiant" / "Prism".
+- **ThemedCastArt.cs:**
+  - The engine `ThemedCast` is a helper region. Parts(sheet) gives an R role per slot (Dark / Cloth / Metal / Accent / Glow / Light); Tones(sheet) gives each slot's 0–4 brightness from the dump palettes.
+  - Colours(sheet, theme) = Ramp(theme, role)[tone, +1 for cloth and metal]. Prism's accent slots each get a spectrum colour.
+  - Edit(sheet, theme): Radiance adds glints on the gold, a lit rim on the upper half's cloth, a halo over the head, and wings on the Knight. Prism adds a rim cycling through the accent slots, light bands on the glass, and a shard over the head.
+  - The 12 wrappers (Radiant* / Prism*Art) are -Part 1..12. drawn_preview strips "ThemedCast." too. The engine's methods are SlotsOf / BackgroundOf (names that don't clash with the wrappers' consts).
+- **Wiring:** DrawnSkin.ThemedDesign(go, theme) builds the skin from the sheet. ArmRegular (and the look-only path for non-Chaos-type enemies) handles Radiant / Prism; TintBody / PrismCycle are skipped when drawn. Giants are still tinted for now.
+
+## v2.4.91: the Dawn Seraph and the Prism Eye; their giants; stage-element casting
+- **The user's asks:**
+  - Radiance and Prism each get their own Council boss on a good template enemy.
+  - Unique giants, which can be the stage's custom designs scaled up.
+  - Enemies cast with the stage element's damage, plus a tint like infused arcana.
+- **Lancer slots** (57; from the idle frame, the palette's row 1):
+  - 0 glints, 1 visor black, 2–7 dark, 8–12 torso, 13–15 dark lines, 16–19 helm, 20–21 hips, 22–25 legs, 26–29 arms, 30–32 crest, 33–35 chest, 36–37 emblem, 38 trim, 39–41 loincloth;
+  - 42–44 / 49 / 51–52 spearhead, 45–46 shaft;
+  - free 47, 48, 50, 53, 54, 55; background 56.
+- **SeraphArt** (LightBossArt.cs, -Part 0 on Prefabs/Lancer_Lancer): glints on the gold. The head is found from slots 1 / 16–19 / 30–32 within the top 35% only (the helm tones show lower too). Six feathers fan up from the shoulder row (Feather 53 / FeatherDark 54, alpha 235 / 220); a halo of radius max(3.5, head height × 0.6 + 1.5) with sun-points. Outline gold.
+- **PrismEyeArt** (PrismEyeArt.cs, full colour, drawn_true_preview on Prefabs/Cyclops_Cyclops; it's in its own file because a region without Slots would be pulled into drawn_preview as a helper):
+  - the eye: black pixels in the top 40% flanked by light, a rainbow iris of radius 2;
+  - the gold trim becomes the spectrum, the blue joints dark glass, the purple-grey loincloth dark glass with a stripe;
+  - the armour becomes crystal tones with diagonal spectrum bands and a white rim.
+- **LightBosses.cs:**
+  - **LightFx:** Line (a 1×3 sprite stretched and rotated, fading), WarnLine, HitLine / HitRing (the player's chest checked against the shape, then AlchemyPorts.Hit at the player).
+  - **SeraphFight:** `Enemy.Spawn("Lancer")` ×1.9, DrawnSkin Seraph, VariantMark Radiant, HP 2600 + 520 × tier.
+    - SeraphKit's cycles: SunSpears(6 / 9), Judgement(1 / 2), DawnRings(2 / 3), and FeatherRain in phase 2; then Kneel (host disabled, anim speed 0). All hits are Lightning.
+  - **PrismEyeFight:** `Enemy.Spawn("Cyclops")` with GiantCyclops.Pending around it, ×2.2, a TrueSkin on "Cyclops" with PrismEyeArt, VariantMark Prism, HP 2800 + 540 × tier.
+    - PrismEyeKit's cycles: Prisms(3 / 4), each fanning 3 / 5 rays with elements by colour; Sweep(140 / 200°) with cycling elements; Shards(7 / 10); then Crack.
+  - **LightBossStaggerPatch:** ×1.3 damage while kneeling or cracked.
+  - CouncilSpecial Seraph / PrismEye are picked for Radiance / Prism tiers; DrawArena draws their stage. TestKeys Alt+T / Alt+U. BossPortraits.Seraph (SlotPaint for palette designs) and PrismEye; the board shows them.
+- **Giants:** ChaosGiants.Apply for Radiant / Prism gives ThemedDesign with a gold / white outline. TintBody is skipped for drawn giants.
+- **Casting:** Variants.Convert(Radiant) = Infusion.ConvertEnemyInfo(Lightning), and the Radiant ramp tint follows in Apply. Prism already cycles. CastPool(Radiant / Prism) always includes all five elements' arcana.
+
+## v2.4.92: boss dialogue; shifted school tiers
+- **SchoolShift.cs:**
+  - **SchoolShift.For(tier):** the test ForceTheme comes first. Otherwise a school tier (OwnTheme: Necro / Alchemy / Chaos / Radiant / Prism) rolls the seed ^ 0x5c41f7 ^ tier against SchoolShiftChance and picks from Themes minus its own. `Current` uses tierCount.
+  - **Helpers:** Adjective ("Burning", "Drowned", "Petrified", "Windswept", "Stormlit", "Corrupted", "Radiant", "Prismatic", "Pure", "Haunted", "Gilded"); Of (the words the bosses say); ShiftPixels (ShiftedCouncilArt.ShiftColour on every pixel, cached per colour).
+  - **Wear(TrueSkin)** wraps Repaint with ShiftedCouncilArt.Draw(…, "Generic", theme). **Wear(DrawnSkin)** wraps Colours with ShiftColours.
+  - **BossLines:** Intro(kind, shift) is 3 lines, the third about the shift (or a plain closer); Parting(kind, shift) is 2 lines; Title(kind).
+  - **BossDialog.Play(room, name, portrait, lines):**
+    - It builds a DialogEntry "HB_Boss_n" (Activator, fields via Traverse). Its messages copy the speakers of the room's bossIntroDialogID first message.
+    - It adds the entry to DialogManager.dialogDict and polls `HandleDialog(id, true, true, 0.3f)` until true (that call pauses / unpauses the players), then removes the entry.
+    - BossDialogPortraitPatch (Activate postfix) sets leftPortraitImage to the boss bust (preserveAspect) and nameText to its name.
+    - `Active` makes the fights skip their RivalSpeech greet / defeat.
+- **CouncilSpecialRunner.Run:** the intro dialog before the fight's Run and the parting dialog after a win, for the five bosses. ShiftedTitle inserts the adjective ("The Burning Bone Wyrm Magus").
+- **The fights:** each wears its tier's shift on its skin: the Wyrm's TrueSkin, GolemLook (NextTheme, kept through the cooled toggle), the Herald / Seraph DrawnSkins, the Prism Eye's TrueSkin.
+- **ShiftedCouncilArt:** "Necro" and "Alchemy" ramps, accents and motifs (wisps and specks; gold seams and rim); a "Generic" member (garment = s > 0.28, v > 0.18); ShiftColour / ShiftColours for palette designs.
+- **Stages:** RecolorTexture's cache key includes the school shift; the whole painted texture goes through ShiftPixels for school stages; the title patch prefixes the adjective. DrawnSkin.Start wraps the colours of stage enemies (not BossEventEnemy, not already shifted) when the shift is on.
+- **Board:** BossPortraits.Boss(kind, theme, like, medallion): a medallion in the shift's disc colours, or Plain (the dialog bust).
+- **Tests:** Alt+Shift+boss key sets a random ForceTheme; the plain key clears it.
+- **Preview of shifted bosses:** scratchpad shiftboss.ps1 (the Wyrm / Golem / Eye regions plus ShiftedCouncilArt).
+
+## v2.4.93: the unlock ladder for the new tiers
+- **TierUnlocks.cs:** steps Athanor (AlchemyElement.Open), Ossuary (Necro.Open), Chaos (golem.wins or wyrm.wins > 0), Radiance (herald.wins > 0), Prism (seraph.wins > 0), Shifts (SchoolBossesBeaten ≥ 3 among wyrm / golem / herald / seraph / prismeye). `All` is the UnlockAllTiers config or TestKeys.AllRobes.
+- **Gates:** RunTiers.Weight gives a school 0 until its step is open. SchoolShift.For returns null until Shifts is open (ForceTheme, the test override, is checked before the gate).
+- **Announcing:** AnnounceIfNew, called from BountyBoard on Hub arrival (after InfusedStages / Rubedo), marks Progress "tier.seen.<Step>" and shows one card through BountyBoard.Announce: the new steps, what they do, and the next step's hint. It's silent when everything is unlocked via All.
+- **ModifiersMenu:** an "Unlock all tiers" toggle and a "Tiers open N / 6 · next: …" row (OpenCount / NextHint).
+
+## v2.4.94: every giant drawn for its stage
+- **ThemedCast element themes:** ElementRamps (Cloth / Light / Metal / Accent / Glow / Dark × 5 tones) for Fire, Water, Earth, Air, Lightning; Supports(theme).
+  - Per-pixel motifs: Fire embers on metal and lit cloth edges, Water a frost rim, Earth stone plates and moss, Air wind bands, Lightning zigzags.
+  - Crowns: Fire flame tufts, Lightning a spark, Air a whorl, Water droplets, Earth stone points.
+  - Preview: scratchpad elemprev.ps1 (Knight / Mage / Archer / Summoner × 5).
+- **GiantSkins.Dress(e, theme)** (skipped if it already has a DrawnSkin / TrueSkin). The body is the largest sprite.
+  - **A mapped palette sheet:** DrawnSkin.ThemedDesign (Radiant → "Radiance").
+  - **Another palette sheet:** a DrawnSkin with PaletteOnly (no frames redrawn) and PaletteMap = ShiftedCouncilArt.MapAll (a brightness ramp at 85%, darks kept, Prism by hue); Slots 1 with Colours {-1}.
+  - **Full colour:** a TrueSkin with ShiftedCouncilArt.Draw(…, "All", theme) (the "All" member makes every pixel with v > 0.14 the garment).
+  - Outline from DiscColours' rim.
+  - Helpers: IsGiant (MiniBoss, Giant Cyclops, "Super*" / "*Large"), ThemeOfPrefix, ThemeOfVariant.
+- **DrawnSkin:** PaletteOnly / PaletteMap fields (Palette() applies the map to slots the design leaves at -1; LateUpdate skips Frame).
+- **Hooks:**
+  - ElementalGiants.Apply ends with Dress(ThemeOfPrefix(prefix)).
+  - ElementalNeutrals.Apply dresses giants instead of RecolorOrTint.
+  - ChaosGiants.Apply: Chaos for unmapped sheets, and for other variants before TintBody.
+  - NecroStage.ArmGiant falls back to "Necro" before GhostSkin; AthanorStage.ArmGiant falls back to "Alchemy" before the ramp tint.
+
+## v2.4.95: the rest of the roster, hazards, props, Master schools, test overlay
+- **ThemedCast slot maps** for Lancer, CoffinKnight and Blob sheets, and Necro / Alchemy / Chaos themes, so those enemies get ThemedDesign on special stages. Any other unmapped enemy there goes through `GiantSkins.Dress` (PaletteOnly MapAll, else TrueSkin "All").
+- **CouncilCorruption.SchoolMaster(tier):** `StageVariants.MasterSchoolChance` (0.15), Necro or Athanor once TierUnlocks has opened that step; `NecroLines` / `AlchemyLines` per Master; `VariantMark` Athanor makes its hits run the AthanorCurse.
+- **StageHazards.cs:** started from `ChaosStages.Apply` (not visualOnly), destroyed in Revert. Every 7-11s while an enemy is within 14u; the nearest enemy owns the attack. Graves / Vent / Rift / Sunbeam / Mirror. Config `StageVariants.StageHazards`.
+- **StageProps.cs:** a pure drawer (`#region pure`, previewed with scratchpad propprev.ps1). `For(v, sr)` in the decor loop swaps decorations 10-96 x 10-128 px with no Animator / Entity / collider, keeping pivot and ppu; cached per stage + size + seed.
+- **TestOverlay.cs:** Alt+I (TestKeys). OnGUI, rebuilt every 0.5s.
+- **Perf:** TrueSkin caches its renderers (refresh each second); GolemLook caches its materials.
+- **Gotcha:** writing Python text with `\r\n` through text mode doubled the CRs. Convert, then write bytes.
+- TESTING.md is the playtest checklist.

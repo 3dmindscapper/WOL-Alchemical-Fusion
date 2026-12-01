@@ -28,11 +28,18 @@ namespace WolHybridBosses
         public string SpellName, CastSteps, SigSteps; // v2.4.19: a Council arcana's attack (its name, its states in order, as your signature)
         public string CastMode, SigMode;              // v2.4.20: how the cast / signature changes the attack (CouncilSignatures)
         public string How;              // v2.4.19: how it unlocks (the rewards gallery)
+        public string CardRamp;         // v2.4.35: the card art recoloured onto this ramp
+        public bool Alchemy;            // v2.4.37: an element-shifting arcana (v2.4.38: white and crimson art; its own page once that exists)
+        public Func<Sprite> IconFn;     // v2.4.38: art drawn in code (a sprite on its card)
     }
 
     internal static class AlchemicalArcana
     {
-        internal static readonly AlchemicalArcanaDef[] All =
+        // v2.4.35: the core arcana plus the expansion (ExpansionArcana).
+        internal static readonly AlchemicalArcanaDef[] All = Join(CoreDefs(), ExpansionArcana.Defs);
+        static AlchemicalArcanaDef[] Join(AlchemicalArcanaDef[] a, AlchemicalArcanaDef[] b) { List<AlchemicalArcanaDef> l = new List<AlchemicalArcanaDef>(a); l.AddRange(b); return l.ToArray(); }
+
+        static AlchemicalArcanaDef[] CoreDefs() { return new AlchemicalArcanaDef[]
         {
             // v2.4.9: the Council arcana: you cast a Master's own attack (hidden on you). v2.4.19: each needs a win over that
             // Master in a changed Council fight (corrupted, radiant, prismatic, infused or purified) and a best Pact level.
@@ -63,7 +70,7 @@ namespace WolHybridBosses
             Ghost("AirBoss", "Echo of the Wind Master", "Wind", ElementType.Air, "a gale spiralling out from the enemy", typeof(GhostAirState)),
             Ghost("LightningBoss", "Echo of the Lightning Masters", "Thunder", ElementType.Lightning, "four strikes around the enemy", typeof(GhostLightningState)),
             SuraGhost(),
-        };
+        }; }
 
         // v2.4.19: progress behind the unlocks.
         internal const int EchoPact = 8, SuraSpellPact = 5, SuraEchoPact = 10;
@@ -139,9 +146,13 @@ namespace WolHybridBosses
             };
         }
         internal static AlchemicalArcanaDef Def(string id) { foreach (AlchemicalArcanaDef d in All) if (d.ID == id) return d; return null; }
+        internal static bool Hidden(AlchemicalArcanaDef d) { return d != null && ((d.Alchemy && !AlchemyElement.Open) || (Necro.IsMember(d.ID) && !Necro.Open)); } // v2.4.52; v2.4.59: necromancy waits for the Necromancer
         internal static bool Unlocked(AlchemicalArcanaDef d)
         {
             if (d == null) return false;
+            // v2.4.52: the Alchemy arcana don't exist for you until the Primordial Alchemist falls: not in the books, the
+            // drops, the shops or the statue's page (LegendAPI rerolls drops whose unlock condition is false)
+            if (Hidden(d)) return false;
             if (d.Unlock != null) return d.Unlock();
             return PactModifiers.Best >= d.PactLevel || TestKeys.AllRobes;
         }
@@ -149,9 +160,13 @@ namespace WolHybridBosses
         internal static void TryRegister()
         {
             if (!MantleRobe.LegendApiPresent) return;
+            AlchemyElement.Register(); // v2.4.37: the Alchemy element (its own spellbook page), before the arcana filed under it
+            NecroElement.Register();   // v2.4.60: and necromancy's
             int n = 0;
             foreach (AlchemicalArcanaDef d in All)
             {
+                if (d.Alchemy && AlchemyElement.PageReady && AlchemyElement.Value.HasValue) d.Element = AlchemyElement.Value.Value;
+                if (Necro.IsMember(d.ID) && AlchemyElement.PageReady && NecroElement.Value.HasValue) d.Element = NecroElement.Value.Value;
                 try { Register(d); n++; }
                 catch (Exception ex) { Plugin.Log.LogWarning("ARCANA " + d.Name + " not registered: " + ex.Message); }
             }
@@ -188,6 +203,8 @@ namespace WolHybridBosses
             Attack atk = Globals.ChaosInst<Attack>(prefab, null, (Vector3)at, null);
             if (atk == null) return;
             atk.transform.localScale = Vector3.one;
+            bool gentle = Gentle(skillID);
+            if (gentle) radius *= 1.2f; // v2.4.57: the transmutation and gilded arcana reach a little farther
             CircleCollider2D cc = atk.GetComponent<CircleCollider2D>();
             if (cc != null) { cc.isTrigger = true; cc.radius = radius; cc.offset = Vector2.zero; }
             AttackInfo info = null;
@@ -197,12 +214,16 @@ namespace WolHybridBosses
             info.damage = Mathf.Max(1, damage);
             info.burnChance = info.slowChance = info.poisonChance = info.shockChance = info.freezeChance = info.chaosChance = 0f;
             Infusion.SetStatus(info, el, statusChance, 1);
+            if (gentle) info.knockbackMultiplier *= 0.3f; // ...and barely push enemies away (they're held, dragged, circled)
             try { Infusion.ApplyToAttack(atk); } catch (Exception) { } // this arcana's own version (fused / dual / Pure)
             atk.EnableForOneFrame(true, false);
             UnityEngine.Object.Destroy(atk.gameObject, 0.5f);
             if (fx == Fx.Explosion) AlchemicalFx.Impact(at, info.elementType, radius); // v2.4.7: the game's own explosion and element effects, recoloured
             else if (fx == Fx.Accent) try { InfusionAccents.ImpactAt(Infusion.RampKey(info.elementType), at); } catch (Exception) { }
         }
+
+        // v2.4.57: the transmutation and gilded arcana (wider hits, little knockback)
+        static bool Gentle(string id) { return id != null && (Aurified.Arcana.Contains(id) || Array.IndexOf(ExpansionWave4.Ids, id) >= 0 || Necro.IsMember(id)); }
 
         internal static int Scaled(int baseDamage) { return Mathf.RoundToInt(baseDamage * (1f + 0.15f * Mathf.Max(0, GameController.tierCount))); }
 
@@ -265,7 +286,11 @@ namespace WolHybridBosses
             float last; if (tried.TryGetValue(d.ID, out last) && Time.unscaledTime - last < 2f) return null; // v2.4.6: retries throttled
             tried[d.ID] = Time.unscaledTime;
             s = IconOverride.Get(d.ID);
-            if (s == null && d.Card != null) try { s = IconManager.GetSkillIcon(d.Card); } catch (Exception) { } // v2.4.9: the matching card
+            if (s == null) s = AlchemyIconArt.Get(d.ID); // v2.4.42: hand-placed pixel art for the expansion arcana
+            if (s == null && d.IconFn != null) try { s = d.IconFn(); } catch (Exception) { } // v2.4.38
+            if (s == null && d.Card != null) try { s = IconManager.GetSkillIcon(d.Card); if (s != null && s == Placeholder()) s = null; if (s != null && d.Alchemy) s = RecolorEngine.DualTwin(s, "Pure", "Rubedo") ?? s; else if (s != null && d.CardRamp != null) s = RecolorEngine.Twin(s, d.CardRamp) ?? s; } catch (Exception) { } // v2.4.9: the matching card (v2.4.35: recoloured)
+            // v2.4.37: a card the game has no art for came back as its placeholder: the element's own card instead.
+            if (s == null && d.Card != null) try { Sprite basis = IconManager.GetSkillIcon(ElementCard(d)); if (basis != null && basis != Placeholder()) { string ramp = d.CardRamp ?? Infusion.RampKey(d.Element); s = ramp != null ? (RecolorEngine.Twin(basis, ramp) ?? basis) : basis; Plugin.Log.LogInfo("ARCANA " + d.ID + ": no art for " + d.Card + ", using " + ElementCard(d)); } } catch (Exception) { }
             if (s == null && d.ID == "AlchemicalAzothMirror")
             {
                 // v2.4.8: your wizard, in your robe's colours, on an arcana card (its box left out).
@@ -293,6 +318,23 @@ namespace WolHybridBosses
             }
             if (s != null) icons[d.ID] = s; // v2.4.6: try again later if the game wasn't ready
             return s;
+        }
+
+        static Sprite placeholder;
+        static Sprite Placeholder() { if (placeholder == null) try { placeholder = IconManager.GetSkillIcon("HybridBossesNoSuchSkill"); } catch (Exception) { } return placeholder; }
+
+        static string ElementCard(AlchemicalArcanaDef d)
+        {
+            if (d.Alchemy) return "UseBabylonScales";
+            switch (d.Element)
+            {
+                case ElementType.Fire: return "ShootFireball";
+                case ElementType.Water: case ElementType.Ice: return "UseAquaBeam";
+                case ElementType.Earth: return "UseEarthDrill";
+                case ElementType.Air: return "UseWindFalcon";
+                case ElementType.Lightning: return "UseLightningWard";
+                default: return "UseChaosBall";
+            }
         }
 
         static string BaseIcon(string id)
@@ -332,6 +374,8 @@ namespace WolHybridBosses
                 if (Player.elementSkillDict == null) return false;
                 foreach (ElementType el in new[] { ElementType.Neutral, ElementType.Chaos, ElementType.Fire, ElementType.Water, ElementType.Ice, ElementType.Earth, ElementType.Air, ElementType.Lightning })
                     if (!Player.elementSkillDict.ContainsKey(el)) Player.elementSkillDict[el] = new List<string>();
+                if (AlchemyElement.Value.HasValue && !Player.elementSkillDict.ContainsKey(AlchemyElement.Value.Value)) Player.elementSkillDict[AlchemyElement.Value.Value] = new List<string>(); // v2.4.37
+                if (NecroElement.Value.HasValue && !Player.elementSkillDict.ContainsKey(NecroElement.Value.Value)) Player.elementSkillDict[NecroElement.Value.Value] = new List<string>(); // v2.4.60
             }
             catch (Exception) { }
             return true;
@@ -340,6 +384,7 @@ namespace WolHybridBosses
         protected AlchemicalState(string id, FSM fsm, Player p) : base(id, fsm, p)
         {
             hasSignatureVariant = true;
+            if (AlchemyElement.IsMember(id)) element = AlchemyElement.FileUnder(AlchemicalArcana.Def(id)); // v2.4.51: Chaos until the Alchemy page opens
             try { empoweredStat.SetInitialBaseValue(true); } catch (Exception) { }
             SetAnimTimes(0.15f, 0.2f, 0.3f, 0.6f, 0.8f, 1f);
             RefreshUnlock(this); // v2.4.10: listed in Tomi's / Tomix's book once its condition holds
@@ -356,7 +401,7 @@ namespace WolHybridBosses
             // follow their real condition.
             bool on = AlchemicalArcana.Unlocked(d);
             if (on) { s.isUnlocked = true; s.signatureUnlocked = true; }
-            else if (!Plugin.TestMode) { s.isUnlocked = false; s.signatureUnlocked = false; } // test mode keeps what your testing opened
+            else if (!Plugin.TestMode || AlchemicalArcana.Hidden(d)) { s.isUnlocked = false; s.signatureUnlocked = false; } // test mode keeps what your testing opened (v2.4.52: never an Alchemy arcana before the Alchemist falls)
         }
 
         public override void ExecuteSkill()

@@ -47,6 +47,7 @@ namespace WolHybridBosses
             RivalMarker mk = Rivals.Adopt(e, prefix, TierNow);
             mk.Echo = record;
             mk.NoChest = true; // the room's mini-boss chest instead
+            RobeArt.Dress(e, RobeArt.Homunculus); // v2.4.48: grown in a flask
             Plugin.Log.LogInfo("HOMUNCULUS grown from your loadout: " + (record != null ? record.Arcana.Count + " arcana, robe " + record.Outfit : "none (a " + prefix + " rival instead)") + ", " + mk.Tier);
         }
 
@@ -58,6 +59,7 @@ namespace WolHybridBosses
             RivalMarker mk = l.GetComponent<RivalMarker>();
             if (mk != null) { mk.Echo = parent != null ? parent.Echo : null; mk.NoChest = true; }
             l.gameObject.AddComponent<BossEventEnemy>();
+            RobeArt.Dress(l, RobeArt.Homunculus); // v2.4.48
             ArcanosBridge.Fx("Teletransporte", at);
             return l;
         }

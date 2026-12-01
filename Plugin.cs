@@ -15,15 +15,16 @@ namespace WolHybridBosses
     [BepInDependency(MantleRobe.LegendApiGuid, BepInDependency.DependencyFlags.HardDependency)] // v1.1.1: required (the White Mantle robe, later content)
     public class Plugin : BaseUnityPlugin
     {
-        public const string Version = "2.4.34";
-        internal static QuietLog Log; // v2.4.34: routine notes only with Debug.VerboseLog (or test mode)
+        public const string Version = "2.4.95";
+        internal static QuietLog Log; // v2.4.36: routine notes only with Debug.VerboseLog (or test mode)
 
         internal static ConfigEntry<bool> ElementalGiants;
         internal static ConfigEntry<float> ElementalGiantChance;
         internal static ConfigEntry<bool> MatchStageElement;
         internal static ConfigEntry<bool> IgnoreSkillDifficulty;
         internal static ConfigEntry<bool> DebugKeys;
-        internal static ConfigEntry<bool> VerboseLog; // v2.4.34
+        internal static ConfigEntry<string> AlchemyColour;
+        internal static ConfigEntry<bool> VerboseLog; // v2.4.36
 
         // v1.1.1: with the test hotkeys on, nothing the mod unlocks is saved (infusion unlocks, league, Alchemist wins,
         // the White Mantle): it all lives in memory until the game closes. Latched: once on, it stays on this session,
@@ -48,7 +49,8 @@ namespace WolHybridBosses
         internal static ConfigEntry<bool> FinalRoomBadge;
         internal static ConfigEntry<float> ChaosStageChance;
         internal static ConfigEntry<float> ChaosStageRewards;
-        internal static ConfigEntry<float> VariantChaosShare, VariantRadiantShare, VariantPrismShare, VariantInfusedShare, VariantPureShare, VariantArchonChance, RadiantHealthDropChance;
+        internal static ConfigEntry<bool> UnlockAllTiers, StageHazardsOn;
+        internal static ConfigEntry<float> MasterSchoolChance, SchoolShiftChance, RadianceWeight, PrismWeight, ChaosWeight, NecromancyWeight, AlchemyWeight, AthanorChance, OssuaryChance, VariantNecroShare, VariantChaosShare, VariantRadiantShare, VariantPrismShare, VariantInfusedShare, VariantPureShare, VariantArchonChance, RadiantHealthDropChance;
         internal static ConfigEntry<bool> InfusionEnabled, InfusedCouncil, ElitesEnabled, TrialsEnabled, EchoEnabled, RivalScaleWithProgress;
         internal static ConfigEntry<float> EchoChance; // v0.9.2
         internal static ConfigEntry<float> ElementalNeutralChance; // v0.9.8
@@ -63,7 +65,7 @@ namespace WolHybridBosses
         internal static ConfigEntry<int> GiantMinElementMoves;
         internal static ConfigEntry<bool> BossBars;
         internal static ConfigEntry<bool> ChampionPhases;
-        internal static ConfigEntry<float> ArchonRivalChance, RebisChance, ShadeChance, OuroborosChance, CitrinitasChance, RushMinibossChance;
+        internal static ConfigEntry<float> ArchonRivalChance, RebisChance, ShadeChance, OuroborosChance, CitrinitasChance, RushMinibossChance, AlchemistRivalChance, NecromancerChance;
         internal static ConfigEntry<bool> AlchemicalRush, HardWork; // v2.4.1: the game modes
         internal static ConfigEntry<bool> CoffinLandingBlast, VersionBorders; // v2.4.2
         internal static ConfigEntry<bool> CustomArcana; // v2.4.4
@@ -129,6 +131,18 @@ namespace WolHybridBosses
                 "Chance (0 to 1) that a regular stage is its Chaos version: purple tiles and lights, enemies with Chaos arcana, a Chaos rival in its arena, better rewards, 'Chaos' in the title and a purple marker on the loading-screen board. Boss floors stay normal. Shift+F11 toggles it on the current stage.");
             ChaosStageRewards = Config.Bind("ChaosStages", "RewardMultiplier", 1.5f,
                 "Reward multiplier on variant stages: Chaos gold and item drops; Radiant half as much extra gold (its enemies may drop health instead); Prism item drops and Chaos gems.");
+            StageHazardsOn = Config.Bind("StageVariants", "StageHazards", true, "v2.4.95: the special stages' hazards while you fight (the Ossuary's grasping graves, the Athanor's gold vents, Chaos's drifting rifts, Radiance's sunbeams, Prism's mirrors).");
+            UnlockAllTiers = Config.Bind("StageVariants", "UnlockAllTiers", false, "v2.4.93: open every new tier (Athanor, Ossuary, Chaos, Radiance, Prism) and the shifted school tiers at once, skipping the unlock ladder.");
+            MasterSchoolChance = Config.Bind("StageVariants", "MasterSchoolChance", 0.15f, "v2.4.95: the chance a plain tier's Council Master comes in Necromancy or Alchemy (once that school's tier is open): drawn so, its attacks in that school's colours, its own lines.");
+            SchoolShiftChance = Config.Bind("StageVariants", "SchoolShiftChance", 0.35f, "v2.4.92: the chance a school tier (Ossuary, Athanor, Chaos, Radiance, Prism) comes shifted into an element or another school: its stage's accents, its enemies and its boss drawn in the shift, and the boss remarks on it.");
+            RadianceWeight = Config.Bind("StageVariants", "RadianceWeight", 1f, "v2.4.90: Radiance (a sanctum of light, on the Air stage's scene) is one of the tiers a run picks its three from. Works with or without WoL Arcanos. 1 = as likely as any element, 0 = never.");
+            PrismWeight = Config.Bind("StageVariants", "PrismWeight", 1f, "v2.4.90: Prism (a spire of crystal, on the Fire stage's scene) is one of the tiers a run picks its three from. Works with or without WoL Arcanos. 1 = as likely as any element, 0 = never.");
+            ChaosWeight = Config.Bind("StageVariants", "ChaosWeight", 1f, "v2.4.86: Chaos (Sura's corruption, a stage of its own on the Lightning stage's scene, with a Corrupted Council) is one of the tiers a run picks its three from. 1 = as likely as any element, 0 = never.");
+            NecromancyWeight = Config.Bind("StageVariants", "NecromancyWeight", 1f, "v2.4.85: Necromancy (the Ossuary, on the Earth stage's scene, with the Bone Wyrm Magus as its Council) is one of the seven tiers a run picks its three from. 1 = as likely as any element, 0 = never.");
+            AlchemyWeight = Config.Bind("StageVariants", "AlchemyWeight", 1f, "v2.4.85: Alchemy (the Athanor, on the Frost stage's scene, with the Philosopher's Golem as its Council) is one of the seven tiers a run picks its three from. 1 = as likely as any element, 0 = never.");
+            AthanorChance = Config.Bind("StageVariants", "AthanorChance", 0.35f, "No longer used (v2.4.85: Alchemy is a tier of its own in the run's pick: AlchemyWeight).");
+            OssuaryChance = Config.Bind("StageVariants", "OssuaryChance", 0.35f, "No longer used (v2.4.85: Necromancy is a tier of its own in the run's pick: NecromancyWeight).");
+            VariantNecroShare = Config.Bind("StageVariants", "NecroShare", 0.35f, "No longer used (the Ossuary replaces one stage per run: OssuaryChance).");
             VariantChaosShare = Config.Bind("StageVariants", "ChaosShare", 0.5f, "With WoL Arcanos installed, the share of variant stages that are Chaos. (Without Arcanos every variant stage is Chaos.)");
             VariantRadiantShare = Config.Bind("StageVariants", "RadiantShare", 0.35f, "With WoL Arcanos installed, the share of variant stages that are Radiant (Arcanos' Fulgor element).");
             VariantPrismShare = Config.Bind("StageVariants", "PrismShare", 0.15f, "With WoL Arcanos installed, the share of variant stages that are Prism (Arcanos' Prisma element).");
@@ -153,10 +167,13 @@ namespace WolHybridBosses
             LeagueEnabled = Config.Bind("RivalWizards", "League", true, "The Rival League: each element's rival is a named wizard who remembers your record; wins give league points and a rank (shown in the Hub) that makes rivals tougher and pays a gold bonus.");
             TournamentChance = Config.Bind("RivalWizards", "TournamentChance", 0.12f, "Chance that a rival portal holds a three-round tournament (one prize at the end) instead of a duel.");
             TeamMatchChance = Config.Bind("RivalWizards", "TeamMatchChance", 0.12f, "Chance that a rival portal holds a team match (you and an allied wizard against two rivals) instead of a duel.");
-            RebisChance = Config.Bind("RivalWizards", "RebisChance", 0.08f, "v2.3.16: chance that a Medium or Hard rival portal holds the Rebis (two bonded rivals of opposite elements: hit one and the other heals, unless you hit both close together) instead of a duel.");
+            RebisChance = Config.Bind("RivalWizards", "RebisChance", 0.08f, "v2.3.16: chance that a Medium or Hard rival portal holds the Rebis (two bonded rivals of opposite elements: hit one and the other heals, unless you hit both close together) instead of a duel.");
+            NecromancerChance = Config.Bind("RivalWizards", "NecromancerChance", 0.08f, "v2.4.59: once the Alchemy page is open, chance that a Medium or Hard rival portal holds the Necromancer (bone darts, grave hands, raised Skeleton Mages, a death knell). Beating it opens the necromancy arcana.");
+            AlchemistRivalChance = Config.Bind("RivalWizards", "AlchemistRivalChance", 0.1f, "v2.4.51: once the Alchemy page is open (the Primordial Alchemist beaten once), chance that a Medium or Hard rival portal holds an Alchemist rival (transmutation circles, flasks, gold) instead of a duel. Its prize is an Alchemy arcana.");
             ShadeChance = Config.Bind("Council", "ShadeChance", 0.15f, "v2.3.18: once any Pure version is unlocked, chance that a Council fight (with no variant member) has the Shade in the member's place: a half-transparent wizard whose poison pools drain your infusions.");
             OuroborosChance = Config.Bind("Council", "OuroborosChance", 0.25f, "v2.3.18: once the elements are free, chance that the third section's Council fight is Ouroboros: the members one after another, the last two together trading elements.");
             CustomArcana = Config.Bind("Arcana", "CustomArcana", true, "v2.4.4: register the mod's own arcana (Solve, Coagula, Athanor, Azoth's Mirror, the Council Echoes) through LegendAPI. v2.4.6: on again (the cause of 2.4.3's frozen wizard is fixed and guarded); turn off if it ever misbehaves (restart the game).");
+            AlchemyColour = Config.Bind("Arcana", "AlchemyColour", "Rubedo", "v2.4.41: the colour of the alchemical arcana's transmutation circles and arcs: Rubedo (crimson and white, the philosopher's stone) or Azure (blue and white).");
             CoffinLandingBlast = Config.Bind("Enemies", "CoffinLandingBlast", true, "v2.4.2: elemental Coffin Knights land their jump attack with a small burst of their element.");
             VersionBorders = Config.Bind("Infusion", "VersionBorders", true, "v2.4.2: fused, dual and Pure arcana get a border on their cards and HUD slots (element colour; both colours for dual; white for Pure).");
             AlchemicalRush = Config.Bind("GameModes", "AlchemicalRush", true, "v2.4.1: Boss Rush (Sir Goodspeed) uses the mod: special mini-bosses on the mini-boss floors, variant / infused / Shade Masters, Ouroboros on the last Council floor (once the elements are free), Tomix at the shop, League points for clearing it.");
@@ -191,6 +208,7 @@ namespace WolHybridBosses
             MantleRobe.TryRegister(); // v1.1.0: the White Mantle robe via LegendAPI (data only: no patches, no assets)
             PrimordialRobes.TryRegister(); // v1.1.1: a robe per Archon element (data only)
             GrandmasterRobe.TryRegister(); // v1.1.1: the league's top rank
+            NecroRobe.TryRegister();       // v2.4.60: the Necromancer beaten
             PhilosophersRobe.TryRegister(); // v2.2.0: Rubedo's final reward
             PhilosophersStone.TryRegister(); // v2.3.0: the Philosopher's reward (a relic)
             AlchemyRelics.TryRegister();     // v2.4.3: the infusion relics (Pact unlocks)
@@ -224,7 +242,11 @@ namespace WolHybridBosses
                 ArcanaCatalog.DiscoverModded();               // other mods' arcana (LegendAPI skills, WoL Arcanos...)
                 OwnerContext.PatchPrefabClasses(harmony);     // ownership on arcana prefab classes (v2.4.34: queued, see below)
                 StartCoroutine(OwnerContext.Gradually());     // v2.4.34: one method per frame at home, instead of a ~20s freeze
+                AlchemyBook.Patch(harmony);                   // v2.4.39: the Alchemy page (through WoL Arcanos' book pages)
+                AlchemyElement.SetIcon();                     // v2.4.37: the Alchemy page's icon, now that the game's art is in
+                NecroElement.SetIcon();                       // v2.4.60: necromancy's (a skull)
                 ChaosStageRunner.Ensure();                    // chaos stage variants
+                HangWatch.Start(harmony);                     // v2.4.64: test mode: where a freeze happens
             }
             catch (Exception ex) { Log.LogError("ARCANA setup failed: " + ex); }
             Log.LogMessage("WOL Alchemical Fusion " + Version + " loaded (patched " + Mathf.RoundToInt(waited * 1000f) + " ms after start, once the bundles were in). Elemental giants "
@@ -233,6 +255,8 @@ namespace WolHybridBosses
 
         void Update()
         {
+            HangWatch.Beat(); // v2.4.64
+            AlchemyArt.Tick(); // v2.4.41: the alchemical arcana's pixel-art circles, arcs and motes
             if (!DebugKeys.Value) return;
             TestKeys.Tick(); // v1.1.1: instakill
             if (Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) { TestKeys.Update(); return; } // v1.0.0: Alt + F-keys
@@ -357,6 +381,8 @@ namespace WolHybridBosses
                 case "Chaos": return "Chaos";
                 case "Radiant": return "Radiant";
                 case "Prism": return "Prismatic";
+                case "Ossuary": return "Ossuary"; // v2.4.69
+                case "Athanor": return "Athanor"; // v2.4.81
                 default: return "Thunder";
             }
         }
@@ -373,6 +399,8 @@ namespace WolHybridBosses
                 case "Earth": return ElementRamps.Mid("Earth");
                 case "Wind": return new Color(0.6f, 1f, 0.85f);
                 case "Chaos": return new Color(0.48f, 0.2f, 0.78f);
+                case "Ossuary": return new Color(0.55f, 0.95f, 0.7f); // v2.4.69
+                case "Athanor": return AthanorStage.Colour; // v2.4.81
                 case "Radiant": return new Color(1f, 0.9f, 0.55f);
                 case "Prism": return new Color(1f, 0.55f, 0.9f);
                 case "Neutral": return new Color(0.85f, 0.85f, 0.85f);
@@ -443,6 +471,7 @@ namespace WolHybridBosses
             if (!IsGiant(e) || !Plugin.ElementalGiants.Value) return;
             if (!Done.Add(e.GetInstanceID())) return;
             GiantWatchdog.Attach(e); // a giant stuck in one action (e.g. a charge) goes back to Chase
+            if (e.GetComponent<Revenant>() != null) return; // v2.4.60: a giant raised by necromancy: no element, intro or bar
 
             // On a Chaos stage giants become Chaos giants instead of taking the stage element.
             if (ChaosStages.Planned) { ChaosGiants.Apply(e); return; }
@@ -505,6 +534,7 @@ namespace WolHybridBosses
             }
 
             if (Plugin.GiantIntros.Value) GiantIntro.Attach(e, prefix, kind);
+            GiantSkins.Dress(e, GiantSkins.ThemeOfPrefix(prefix)); // v2.4.94: drawn in its stage's element
 
             string minions = SwapSummonMinions(e, prefix);
             Plugin.Log.LogInfo("GIANT " + e.GetType().Name + " -> " + prefix + " (" + element + "), stage " + Level.element

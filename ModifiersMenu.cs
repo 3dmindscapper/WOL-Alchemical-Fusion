@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
 using UnityEngine;
@@ -99,6 +99,8 @@ namespace WolHybridBosses
                     Toggle("Hard Work (Hard Mode)", Plugin.HardWork),             // v2.4.1
                     Toggle("Final champions", Plugin.FinalChampions),
                     Toggle("Bounties", Plugin.BountiesEnabled),
+                    Toggle("Unlock all tiers", Plugin.UnlockAllTiers), // v2.4.93
+                    new Item { Label = "Tiers open", Value = () => TierUnlocks.OpenCount() + " / 6  ·  next: " + TierUnlocks.NextHint(), Change = d => { } }, // v2.4.93: the unlock ladder
                     Toggle("Nocturne's shuffle is free", Plugin.NocturneFree),
                     Steps("Primordial Alchemist (of final champions)", Plugin.AlchemistChance, new[] { 0f, 0.15f, 0.25f, 0.5f }, true),
                     new Item // v2.3.0

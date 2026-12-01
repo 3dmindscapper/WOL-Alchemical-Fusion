@@ -1,5 +1,496 @@
 # Changelog
 
+## 2.4.95
+- **The special stages are furnished:** their pillars, statues and other decorations are replaced with drawn props: sarcophagi and candles in the Ossuary, alembics and brass pipes in the Athanor, obelisks and rift stones in Chaos, white columns in Radiance, crystal spires in Prism.
+- **Each special stage has a hazard** while you fight, always marked before it strikes: grasping graves in the Ossuary, gold vents in the Athanor, drifting rifts in Chaos, sunbeams in Radiance, refracting mirrors in Prism. Turn them off with StageVariants.StageHazards.
+- **The rest of the roster is drawn for the special stages:** Lancers, Coffin Knights and blobs wear the stage's design, and every other enemy (Cyclops, Macho Ghouls, golems...) takes its colours.
+- **Necromantic and Alchemical Masters:** once those schools are open, a Council Master can now and then fight shifted into necromancy or alchemy, drawn so, with lines of its own. The Alchemical Master's hits transmute you. Chance: StageVariants.MasterSchoolChance.
+- **Test overlay (Alt+I, test mode only):** shows the run's tiers and shifts, the unlock ladder, this stage's variant, the Council fight ahead, and the skin every nearby enemy wears. A playtest checklist is in TESTING.md on GitHub.
+- **Performance:** redrawn bodies cache their renderers and materials instead of searching for them every frame.
+## 2.4.94
+- **Every giant now looks like the stage it spawns in**, drawn instead of palette-swapped.
+  - **On the elemental stages**, the giant knights, mages, archers, rogues, summoners and ghouls each wear their element:
+    - **Fire:** crimson and ember-lit iron, crowned with flame.
+    - **Water:** deep blue rimmed with frost, beaded with droplets.
+    - **Earth:** moss and bronze, plated with stone, crowned with stone points.
+    - **Air:** jade and silver, banded with wind, a whorl round their heads.
+    - **Lightning:** indigo and gold, bolts through the cloth, a spark over their heads.
+  - **Every other giant follows suit:** the Super Coffin, the Super Lancer, the giant golem, the Giant Cyclops and the rest take their stage's colours, on elemental and special stages alike.
+  - Each giant gets an outline in its stage's colour.
+## 2.4.93
+- **The new tiers now unlock one by one,** each opened by beating what came before:
+  1. **The Athanor:** open the Alchemy page (beat the Primordial Alchemist).
+  2. **The Ossuary:** open the Necromancy page (beat the Necromancer).
+  3. **Chaos:** beat the Philosopher's Golem or the Bone Wyrm Magus.
+  4. **Radiance:** beat the Herald of Sura.
+  5. **Prism:** beat the Dawn Seraph.
+  6. **Shifted tiers:** beat three different school bosses.
+- **Each new step is announced** when you return to the Hub, with a hint for the next one. The modifiers menu (F1 in the Hub) shows your progress up the ladder.
+- **To skip it:** the "Unlock all tiers" toggle in that menu (or StageVariants.UnlockAllTiers) opens everything at once.
+## 2.4.92
+- **The custom bosses speak.** The Bone Wyrm Magus, the Philosopher's Golem, the Herald of Sura, the Dawn Seraph and the Prism Eye now talk to you in the game's own dialog box, with their portrait in it, before the fight and after it, as the Council Masters do.
+- **Shifted school tiers.** An Ossuary, Athanor, Chaos, Radiance or Prism tier can now come shifted into an element or another school. A Burning Ossuary, a Drowned Athanor and a Gilded Prism are all possible.
+  - The stage takes the shift's colours, and so do its enemies.
+  - The boss is drawn in the shift: a Wyrm with flame-red wings, a Golem whose seams run with frost.
+  - It remarks on the change when it greets you.
+  - **Config:** StageVariants.SchoolShiftChance (35% by default).
+- The Masters gain Necromancy and Alchemy looks for their shifts.
+- **Test keys:** hold Shift with a boss's key (Alt+Shift+W / Q / E / T / U) to fight it in a random shift.
+## 2.4.91
+- **The Dawn Seraph, Radiance's own Council boss:** a lancer reborn in gold and ivory, with a spear of sunlight, a great halo and six wings of light.
+  - **Spears of sunlight** fall from the sky in a line toward you.
+  - **Crosses of judgement** burn across the floor where you stand.
+  - **Rings of dawn** roll outward: dash through them or outrun them.
+  - At half health its wings unfold and feathers of light rain down. After each barrage it kneels, and that's when your hits land harder.
+- **The Prism Eye, Prism's own Council boss:** a giant cyclops of faceted crystal with a rainbow in its eye.
+  - **Prisms** rise around the room. It fires into them, and each splits the light into a fan of coloured beams, each a different element.
+  - **A spectrum ray** sweeps around from its eye.
+  - **Shards** fly out and burst.
+  - After each barrage it cracks, and your hits land harder.
+- **Their giants** are the stage's own designs, grown huge, with a gold or white outline.
+- **Their enemies** cast arcana of every element, turned to the stage's: Radiance strikes as light (Thunder's damage) in gold, and Prism cycles through the elements, each in its own colours.
+- Both bosses appear on the loading board. Test keys: Alt+T for the Seraph, Alt+U for the Prism Eye.
+## 2.4.90
+- **Radiance and Prism are now stages of their own,** tiers a run can pick, drawn from scratch. They no longer need WoL Arcanos (with it installed, its arcana join their enemies' pools).
+  - **Radiance, a sanctum of light** (built on the Wind stage): white marble on a gold grid with sunbursts, a frieze of golden halos, stained-glass windows, and drops that open onto bright sky. Its enemies wear ivory and gold with halos over their heads; its knights have wings of light.
+  - **Prism, a spire of crystal** (built on the Fire stage): dark faceted glass crossed by refracted rays, crystal clusters in every hue, a glowing spectrum along the walls, and aurora in the depths. Its enemies are dark crystal and glass, rimmed with the spectrum, with a prism shard floating over each head.
+  - Their Council is the Master, drawn Radiant or Prismatic.
+  - **Config:** StageVariants.RadianceWeight and PrismWeight (1 = as likely as any element, 0 = never).
+## 2.4.89
+- **New loading-board portraits.** The Bone Wyrm Magus, the Philosopher's Golem and the Herald of Sura now sit in proper round medallions: the boss's head and shoulders on a disc in its own colours, kept inside the circle.
+- **The shifted Council appears on the loading board too.** A Master that will fight infused or as a variant shows its shifted look in its circle, on a disc of that shift's colours.
+## 2.4.88
+- **The shifted Council, drawn.** A Council Master that fights infused with another element, or as a Radiant, Prismatic, Pure, Infused or Corrupted Master, is now drawn that way on its own frames instead of tinted.
+  - Only its element's garments, its gold trim and its magic change. Skin, hair and its dark clothes stay its own.
+  - Each element has its own look:
+    - **Fire:** flames licking up from the cloth.
+    - **Water:** a rim of frost and falling droplets.
+    - **Earth:** the cloth broken into stone plates with moss.
+    - **Air:** bands of wind and trailing wisps.
+    - **Lightning:** bolts zigzagging through it and sparks.
+  - The variants have theirs: **Chaos** violet full of stars, **Radiant** gold glints, **Pure** white with gold filigree, **Prismatic** every hue in bands.
+## 2.4.87
+- **The Void Colossus, the Chaos stage's giant:** an obsidian titan split open down its chest by a rift of light. It has one great rose eye, long crystal horns and a crystal greatblade.
+- **The Herald of Sura, the Chaos tier's own Council boss.** A towering void priest with a crown of floating crystal and a great eye, in robes of nebula, with a portal where its book should be. It fights like a bullet hell:
+  - spirals of chaos orbs wheeling out from it;
+  - rings bursting outward, each turned to fill the last one's gaps;
+  - rifts opening around you that fire fans of orbs at you;
+  - lances: a line marked across the floor, then a stream of orbs racing down it.
+
+  Between cycles it blinks through portals, and it falters for a few seconds: that's when your hits land harder. Watch for the ring it bursts out with as it rises. At half health its eye opens and the patterns overlap.
+- Its face is on the loading board for a Chaos tier. Test key: Alt+E.
+## 2.4.86
+- **Chaos is now a stage of its own,** not a recolour. It's one of the tiers a run can pick, built on the Thunder stage.
+  - **Its stage is drawn from scratch:** glassy obsidian floors cracked with rifts of violet light, Sura's chaos star inlaid, violet crystals jutting from the walls, eyes of light in fissured void rock, and stars far below the drops.
+  - **Its enemies are drawn from scratch:**
+    - **the Void Knight:** obsidian plate, a visor that's one slit of light, a crystal blade;
+    - **the Chaos Magus:** three rose eyes in an empty hood;
+    - **the Rift Archer:** a crystal bow strung with rose light;
+    - **the Rift Stalker:** its cloak full of drifting stars;
+    - **the Chaos Cultist:** a crown of floating crystal and a void tome;
+    - **the Void Ghoul.**
+
+    They flicker at the edges as if half out of the world.
+  - **Its Council is the Thunder Master, corrupted,** in a room drawn as the Chaos stage.
+  - **Config:** StageVariants.ChaosWeight (1 = as likely as any element, 0 = never).
+- Random Chaos stages no longer appear inside other elements' tiers.
+## 2.4.85
+- **Necromancy and Alchemy are now tiers of their own.** A run picks its three tiers from seven: Earth, Fire, Frost, Wind, Thunder, Necromancy and Alchemy.
+  - **Necromancy** is the Ossuary, built on the Earth stage, ending in the Bone Wyrm Magus.
+  - **Alchemy** is the Athanor, built on the Frost stage, ending in the Philosopher's Golem.
+  - A school never appears in the same run as the element whose stage it's built on.
+  - **Config:** StageVariants.NecromancyWeight and AlchemyWeight (1 = as likely as any element, 0 = never).
+## 2.4.84
+- **The Ossuary and the Athanor now replace a whole element, and they're live.**
+  - The Ossuary can take a run's Earth tier, and the Athanor one of its Fire, Frost, Wind or Thunder tiers (35% per run each).
+  - Both of that tier's stages become the swap's. Its Council fight is the swap's boss (the Bone Wyrm Magus or the Philosopher's Golem), in an arena drawn as the crypt or the laboratory.
+  - On the loading board, that tier's squares show necromancy's skull or alchemy's sigil, and its Council portrait is the boss's own face.
+- **The Philosopher's Golem, drawn:** white marble mended with seams of gold, runes burning white-gold, spikes tipped in gold.
+  - **Its slams rain molten gold** from above around you: every drop is marked on the floor first and leaves a small pool.
+  - **After each attack sequence it cools to stone:** grey, frozen and harmless for a few seconds, taking extra damage. That's your window to combo it. It flares gold as it wakes, so step back.
+## 2.4.83
+- **The Athanor Colossus, the Athanor's giant:** a walking furnace in gilded plate. It has a grate for a visor with fire roaring behind it, a furnace door on its chest, brass chimney horns, and a great iron slab of a blade glowing red-hot along its edge.
+- **The Philosopher's Golem, the Athanor's boss:** on a tier that had the Athanor, a towering golem of marble and gold takes the Council Master's place. It fights by ruining the floor, and every hit of its turns you to silver, then gold:
+  - **molten gold:** globs lobbed around you leave burning pools;
+  - **the grid:** transmutation circles cover the floor in a checker, and one half erupts, then the other;
+  - **salt lanes:** lines of salt crystals burst out from it and cut the room up for a few seconds;
+  - **at half health the furnace overflows:** rings of molten gold rise around the edge of the room and close in.
+- **Test keys:** Alt+Q starts the Golem fight. Alt+D now also saves the golem's sprite sheets, wherever you press it.
+## 2.4.82
+- **The Athanor's servants, drawn from scratch** on the same enemies as the Ossuary's:
+  - **the Alembic Knight:** cream enamel and brass, its visor a glass pane full of glowing amber, a crimson tabard with a gold circle;
+  - **the Adept:** an azure scholar's hood, brass goggles with amber lenses, a robe embroidered with a transmutation circle, vials on its belt;
+  - **the Quicksilver Archer:** a hood and mantle like poured mercury, dripping, with a brass bow strung with quicksilver;
+  - **the Gilded Thief:** a wine-dark cloak and a polished gold mask, coins on its straps, gilded daggers;
+  - **the Homunculus Breeder:** a copper distilling hood, a stained apron, and a flask with a tiny homunculus inside;
+  - **the Leaden Ghoul:** flesh gone to lead, gold breaking through.
+- Still test-only (Alt+J) until its giant and boss are in.
+## 2.4.81
+- **The Athanor begins: alchemy's own stage.** It will take over one Fire, Frost, Wind or Thunder stage per run. For now it only appears with the test key Alt+J (test mode), while its enemies are being drawn.
+  - **Its laboratory is drawn from scratch:**
+    - checkered marble floors on a brass grid, with transmutation circles inlaid;
+    - brass pipes and valve wheels along the walls, and marble panels with alembic portholes glowing amber;
+    - riveted brass kick plates with steam vents and pressure gauges;
+    - brick foundations with copper pipes over the drops.
+  - **What its servants do to you:** a hit turns you to silver and slows you. Get hit again while silvered and you turn to gold, a statue for a moment (mash to break free). The next hit on gold lands harder and shatters it.
+  - **Its rival portal holds the Alchemist.**
+## 2.4.80
+- **The Bone Wyrm Magus looks like its own creature now.** Freiya's ice crown is gone: two ridged dragon horns sweep out and back from a bone brow, and its wings are slimmer. It keeps her robes.
+- **It casts necromancy only,** never her ice. It uses her casting poses for:
+  - bone darts, grave hands and the death knell;
+  - its grave-fire breath and weaving bone dragons;
+  - portals that pour out its dead.
+
+  It also steps through the grave to keep its distance.
+- **It doesn't laugh like her.**
+## 2.4.79
+- **The Bone Wyrm Magus, redrawn.** It now stands where the Master stood with Freiya's own poise, as an upright bone-dragon lich:
+  - a faceted bone dragon skull with horns in place of her ice crown, and green fire burning in its sockets;
+  - a violet lich's robe over a shadow-dark gown torn into wisps at the hem;
+  - ribbed bone arms and skeletal hands, tarnished gold and a green soul-gem;
+  - bone wings folded behind its shoulders.
+- **It fights with Freiya's whole moveset,** her attacks burning in grave-fire colours, plus its own: grave-fire breath, weaving bone dragons, and portals pouring out its dead. At half health its dead come faster.
+## 2.4.78
+- **Test key Alt+D also saves the five Council Masters' sprite sheets,** read straight from the game's files, into `BepInEx/hb_dump/Bosses`, wherever you press it. The Bone Wyrm Magus is being redrawn on Freiya's frames: an upright bone-dragon lich, not a winged beast.
+## 2.4.77
+- **The Ossuary's boss: the Bone Wyrm Magus.** On a tier whose stage was the Ossuary, it takes the Council Master's place. It's drawn from scratch: a skeletal dragon-mage hovering over the floor on bone wings with torn membranes, a dragon skull with a burning green eye, a lich's robe open on its ribs and trailing into wisps, a bone staff crowned with green flame.
+  - **It casts** the Necromancer's spells, and its own: grave-fire breath racing at you, skeletal bone dragons that weave toward you, and green portals that pour out Grave Knights and Bone Mages.
+  - **At half health it takes wing:** it rises higher and everything comes faster.
+  - **Beat it** for a necromancy arcana besides the Master's chest.
+## 2.4.76
+- **The Ossuary's giant, the Bone Colossus, drawn for it.** The Super Knight is redrawn as a towering dead champion:
+  - a skull in its visor's place under long bone horns;
+  - its plate broken open on a ribcage with green soul-fire burning inside;
+  - skull pauldrons with burning sockets;
+  - a great bone cleaver carved with green runes;
+  - bone legs and hands cracked with green light, a deeply torn shroud, and a soul-fire green outline.
+
+  It rings Death's Toll and raises Grave Hands. The Ossuary's other giants take their kind's design (a giant Mage is a giant Bone Mage, and so on).
+## 2.4.75
+- **Three more Ossuary enemies drawn for it,** each on its own frames:
+  - **The Shade** (Rogues): a living shadow with a violet rim-light and green slit eyes, wielding obsidian daggers with green edges. Smoke curls off it and its legs thin into smoke.
+  - **The Gravecaller** (Summoners): a grave-priest in a reliquary mitre of bone and iron set with a green soul-gem, in funeral robes and a stained, torn skirt, reading from a grimoire whose pages glow with green glyphs.
+  - **The Plague Ghoul** (Ghouls): rotting green flesh over a bare ribcage, sick yellow-green eyes, pustules and dripping ooze.
+## 2.4.74
+- **The Wraith Archer, drawn for the Ossuary.** Every Archer there becomes a spectral hunter, redrawn on its own frames:
+  - a lilac hood over a void with two green pinpoint eyes, edged in a ghostly rim, and a pale torn shroud;
+  - a bow of bone with a glowing green string;
+  - it floats: its legs dissolve into wisps, its lower body see-through.
+## 2.4.73
+- **The Bone Mage, the Ossuary's lich, drawn for it.** Every Mage there (Skeleton Mages too) is redrawn on its own frames:
+  - a deep violet hood trimmed in bone, crowned with bone spikes;
+  - a skull showing in the hood's dark, its eyes burning green;
+  - bone shoulder spikes, tattered violet robes with a torn hem and green runes down the front, a skull buckle and bandaged feet;
+  - its magic swirls green ectoplasm instead of white.
+## 2.4.72
+- **The Ossuary's first enemy drawn for it: the Grave Knight.** Every Knight in the Ossuary is redrawn on the Knight's own frames, so it moves and fights the same:
+  - its visor opens on a bone skull with green fire in the sockets, under bone horns;
+  - its plate is blackened iron eaten by rust, with cracked bone pauldrons and skeletal hands;
+  - its violet tabard is torn and holed, with tarnished trim;
+  - its notched iron sword glows green along the edge.
+  It casts Grave Hands. The Ossuary's other enemies still use the placeholder look until they're drawn.
+## 2.4.71
+- **The Ossuary gets its own crypt, drawn for it.** Every floor, wall and cliff tile is replaced by new art:
+  - flagstone floors with cracks, grave dirt and the odd bone inlaid;
+  - walls of carved coping over arched niches, each holding a skull (some with green fire in their eyes);
+  - an ossuary face of stacked femurs and skulls, and a base lined with candles burning green and dripping wax;
+  - cliffs of earth and buried bones falling away into the dark.
+- **The Ossuary is one stage of its own, not a version of every stage.** A run may have one (35%, config `StageVariants.OssuaryChance`): one of its stages is replaced by "The Ossuary". It stays test only (Alt+G) until its own enemies, giant and boss are drawn.
+## 2.4.70
+- **Quicksilver Lance, rebuilt.** You melt into a lance of living mercury: a chrome droplet streaks forward, leaving a mirror trail and slashing through everything it pierces, then splashes and stands back up as you. **It crosses chasms now** (stop over a hole and you fall, as with any dash), and it goes farther.
+- **The Haunted stage from 2.4.69 is now the Ossuary, and it's being redrawn.** It's the mod's first stage built from custom sprites (its own crypt tileset, props and enemies). Until that art is in, it doesn't appear in runs (test key Alt+G).
+- **Test key Alt+D:** saves the current stage's tile atlases and the enemies' sprite sheets to `BepInEx/hb_dump`, as a reference for drawing the new art.
+## 2.4.69
+- **New stage swap: the Haunted stage.** Any regular stage can now turn Haunted, the way stages turn Chaos. Its floor and decorations fade to violet-black and bone under cold green light, and it's titled "Haunted <stage>" with its own square on the board.
+  - **Its enemies are the dead,** each repainted as a necromantic version of itself:
+    - Knights, Lancers and Coffin Knights become **Grave Knights** (rusted iron, torn violet cloth, green eyes).
+    - Mages become **Bone Mages**, Summoners **Gravecallers**, Archers and Cyclops see-through **Wraiths**, Rogues near-black **Shades**, and Ghouls and Blobs a rotten **Plague** green.
+    - The humanoids cast the Necromancer's spells: Grave Hands or Bone Darts.
+  - **Its giants are Revenant Colossi:** horned ghost knights that ring Death's Toll and raise Grave Hands.
+  - **The dead come back:** some of what you kill there rises again as a ghost to fight you for a while. What your own Doom kills still rises for you.
+  - **Its rival portal always holds the Necromancer.**
+  - Config: `StageVariants.NecroShare` (0.35) sets how often a variant stage is Haunted. Test key: Alt+G makes the current stage Haunted.
+## 2.4.68
+- **Basic and dash arcana can't go in the signature slot any more,** matching the game's own. The mod's basics and dashes have signature versions, so the book offered them there, and a basic equipped as your signature broke the book. Any already set as a signature lose the mark: pick a new signature arcana.
+## 2.4.67
+- **The book's element page scrolls.** With WoL Arcanos' Prism and Radiance pages plus Alchemy and Necromancy there are ten pages, and only nine fit, so Necromancy was hidden below the bottom. The list now shows nine at a time and slides as you move past the top or bottom, with small arrows when there's more.
+## 2.4.66
+- **The spellbook opens even with a gap in your loadout.** 2.4.65 still pointed the book at an empty slot, so it failed one step later. It now shows the slots that are filled and skips the empty one.
+## 2.4.65
+- **Fixed: the spellbook could get stuck open.** The book sorts your first four slots into basic, dash, standard and signature by the arcana in them. When one type had no slot (for example, two basics), it failed every time it opened and you couldn't leave it. A missing type now gets its usual slot.
+## 2.4.64
+- **Test mode only: a hang catcher.** If the game freezes, a report of where it stopped is written to `BepInEx/osi.wol.hybridbosses.hang.txt` (a freeze at the Hub's spellbook left nothing in the log).
+- A pixel-art line drawn from a broken coordinate is skipped instead of running away.
+## 2.4.63
+- **Revenant hits show damage numbers.** Enemy-type attacks never showed numbers, so Revenants looked like they did nothing. (Training dummies also heal back between hits: test on a real stage.)
+- **Revenants get their full ghost look:** burning eyes, a glowing outline and, on the giant, bone horns. 2.4.62 found no spare colour slots on the enemy sheets and skipped them.
+- **Nigredo's description is short now.**
+## 2.4.62
+- **Revenants fight the enemies, not each other or you:**
+  - The game's Mind Control lets a switched enemy's blows land on any other switched enemy, so a horde tore itself apart. Now a Revenant never hits another Revenant, you or your skeletons, and your attacks and skeletons never hit a Revenant.
+  - **They deal damage:** attacks a Revenant set up before it rose (the giant's lunge) still aimed at you; they now hit the enemies instead.
+  - **The giant no longer hurts you,** and it no longer calls in hostile Knights (the dead don't summon).
+- **Revenants look like ghosts of themselves.** Their own sprites are repainted frame by frame, not tinted: spectral colours, a glowing outline, burning eyes, and legs that dissolve into wisps (they float). The giant grows curling bone horns out of its own helm instead of wearing a floating one.
+- **Nigredo is rebuilt as a spectacle.** The world goes dark round the circle. A black sun rises over it (an eclipse in a corona of violet fire) while tar tendrils tear out of the ground and souls are dragged in out of the dark. The sun collapses to a point, time stops for a moment, and it detonates: rings of darkness race over the floor, black geysers erupt, a screaming skull. Everything inside is struck, blackened and Doomed. The ground stays black for a while (longer on the signature) and keeps Dooming whatever stands in it.
+## 2.4.61
+- **Revenants fight properly:**
+  - **They chase:** a raised enemy hunts across the room instead of giving up on far targets and standing idle.
+  - **They always hurt:** each one rakes the nearest enemy with a ghostly green claw every second, on top of its own attacks. The claw is your hit, so it Dooms too, and what it kills can rise. The giant Revenant's claw is much stronger, and a horde Revenant's is weak.
+- **Reaper's Scythe is bigger:** a wider sweep and longer cuts, since its blade curves inward.
+- **Grave Leap is calmer:** no rock burst and one floor crack (only where you burst out), with grave dirt instead.
+## 2.4.60
+- **Revenants are now the core of necromancy:** any Doomed enemy you kill rises as a ghost of itself and fights for you for a while, then bursts. Corpse Bloom, Death's Toll and Nigredo burst their Doomed instead, and so does a kill when six Revenants already stand.
+- **Necromancy has its own book page** in Tomi's and Tomix's books, with a skull icon. It opens when you beat the Necromancer; the Alchemy page sits beside it.
+- **The Necromancer's Robe** is in the wardrobe once you've beaten the Necromancer. You wear its violet-black robe with the torn hem and bone crown, with violet smoke round you. Your Revenants last 40% longer, and any enemy you kill has a 15% chance to rise.
+- **Rotting at Tomix:** in a run, sacrifice a necromancy arcana to rot the arcana you keep. Its icon and art turn a sickly rotten green, and its hits leave Doom, so what it kills rises. Rotting lasts the run.
+- **Arcana:**
+  - **Death's Toll:** a regal new bell in dark iron banded with gold. A great skull is set in its face, its rim is a jaw of teeth, horned skulls open their mouths on its shoulders, and a skull hangs as its clapper.
+  - **Skeleton Legion:** *Sig:* a horde. Three green grave portals open round you and pour out a dozen weak, fast Revenants that rush the enemies.
+  - **Grave Hands:** the hands are giant now, with small hands clawing up and clutching all round them. They squeeze with a shake every second, fingers flexing.
+  - **Corpse Bloom:** the game leaves no corpses, so while you hold Corpse Bloom (or Raise Dead), every enemy that dies leaves its soul floating where it fell for 20s. Corpse Bloom bursts every soul near you in a chain.
+  - **Raise Dead:** *Sig:* a giant Revenant rises, a Super Knight in a spectral horned helm wreathed in green fire, plus two more of the dead.
+  - **Reaper's Scythe:** redrawn all in bone. The haft is a spine, a horned skull sits at the top, and the heavy blade is sharpened bone with a steel edge.
+- **Grave Leap no longer lags:** the hand sprites were being rebuilt on every call (the same fix speeds up the Aurum Fist's hands and Midas Touch's palm).
+## 2.4.59
+- **Necromancy, the Nigredo:** a second arcana school, the dark first stage of the Great Work. Its arcana join the Alchemy page once you beat **the Necromancer**.
+  - **Doom:** necromancy's hits leave Doom on enemies. At 3 stacks an enemy is Doomed and a skull hangs over it.
+  - **What happens when a Doomed enemy dies:**
+    - **Corpse Burst:** it explodes in violet smoke round a screaming skull, hurting and Dooming what's near, so packs chain.
+    - **Revenant:** it rises as a ghost of itself and fights for you for a few seconds, then bursts. Revenants are made the way the game's own Mind Control turns enemies, so each keeps its own moves.
+  - **The Necromancer:** a new rival portal once the Alchemy page is open.
+    - **Look:** its own robe (violet-black, a torn hem, a bone crown, a skull on its back).
+    - **Kit:** bone darts, grave hands, a death knell, and it raises the game's Skeleton Mages.
+    - **Prizes:** your first win opens necromancy, and each win drops a chest and a necromancy arcana.
+- **Ten necromancy arcana:**
+  - **Reaper's Scythe (basic):** three sweeps of a scythe, the third reaping wide. *Sig:* a spinning reap.
+  - **Bone Darts (basic):** a fan of three darts. *Sig:* five that pierce.
+  - **Wraith Step (dash):** you pass through enemies as a wraith, and the shade you leave behind bursts.
+  - **Grave Leap (dash):** you sink into the floor and burst out where you aim, and bone hands hold what's near.
+  - **Raise Dead:** the last three enemies to die near you rise as Revenants. With no dead around, two of the game's skeleton allies answer instead.
+  - **Corpse Bloom:** every corpse near you bursts in turn.
+  - **Grave Hands:** bone hands hold every enemy in a zone, Dooming it, and what dies in their grip rises.
+  - **Skeleton Legion:** three of the game's skeleton warriors fight beside you, and their blows leave Doom.
+  - **Death's Toll:** a great bell rings twice. Doomed enemies take damage for each stack, and the last toll bursts them.
+  - **Nigredo:** the blackening. Everything in a circle turns black and Doomed, and a silver or gold enemy rots: its gold turns to twice the Doom and it bursts.
+- **Three relics:** Grave Dust (Doomed at 2 stacks), Black Candle (Revenants last longer), Bone Charm (wider Corpse Bursts).
+- **Unlocks:** necromancy opens with your first win over the Necromancer. Then each arcana and relic unlocks by its own counter (Doomed kills, Corpse Bursts, Revenants raised); the statue's rewards page shows how.
+## 2.4.58
+- **New: Gemini** (Alchemy, an agent arcana): Castor and Pollux, gold and silver hooded twins drawn in the style of the game's agents (a glow round them, a floor shadow, a casting pose), fight beside you for 12s. They take turns firing homing orbs. Gold shots turn enemies toward gold, and silver shots slow them too. **Signature:** 15s, and every fourth volley they cast together, a bolt of electrum that leaps between three enemies. **Unlock:** turn 100 enemies gold.
+- **Gold Leaf Storm reworked:** the game's own spinning wind ring, gilded, whirls round you while bigger leaves tumble in two orbiting layers with after-image trails. Each leaf cuts with a small slash, and the leaves scatter outward when the storm ends.
+- **Electrum Arc works on its own now:** each enemy it strikes turns silver at once, a silver one turns gold, and a gold one takes double and is flash-frozen. With only one enemy around, the arc keeps coming back to it (softer each time).
+## 2.4.57
+- **Polish pass on the transmutation and gilded arcana:**
+  - **Vanilla-style effects:** swings and impacts now use the game's own slash smears and hit sparks, tinted gold or silver, plus short hit-stops on big hits, after-image trails and the game's crater and glass-burst effects.
+  - **Wider hits, less knockback:** these arcana reach a bit farther and barely push enemies away, so grabbed, caged and circled enemies stay where the spell wants them.
+- **Aurum Fist:**
+  - **The grabbers are now open golden hands.** They burst out of the floor, close their fingers round each enemy, squeeze, then yank everyone into the middle for the slam. The slam has a hit-stop, a crater, a ring of sparks and spikes.
+  - **Signature:** the giant golden fist (the one on the icon) appears high above while the hands haul everyone in. It glints, winds up and smashes down.
+- **The Two Dragons:** Coagula is now gold (Solve is already silver), and their breath covers a much wider area and bursts where it lands.
+- **Auric Cleaver:** a bigger, more detailed blade that slows as it turns. It leaves a trail of after-images and hits a wider path.
+- **Midas Touch:** two gilded slash swings, each with a step forward, then a palm strike with the open golden hand (sparks and a hit-stop). **Signature:** the palm slams the floor in a bigger shockwave.
+- **Also:**
+  - **Dashes:** Quicksilver Lance leaves silver after-images. Mint Step stamps a big gold coin into the floor.
+  - **Spells:** Golden Rain's ingots are bigger and land with sparks. Electrum, Hoard, Gold Leaf Storm, Golden Cage, Projection and Chrysopoeia got hit sparks and impact effects.
+## 2.4.56
+- **The gilded wave: ten new Alchemy arcana built round Aurification** (silver, gold, shatter). Every hit of theirs builds stacks, and the kit finally has Alchemy basics and dashes. Like the other Alchemy arcana, they stay hidden until you beat the Primordial Alchemist.
+  - **Midas Touch (basic):** three swipes of a gold-gloved hand, each worth two steps toward gold; the third is a heavy palm. **Signature:** a gold shockwave round you. **Unlock:** shatter 5 gold enemies.
+  - **Auric Cleaver (basic):** a spinning gold crescent that flies out and boomerangs back, cutting on both ways. **Signature:** three blades, fanned. **Unlock:** gild 3 arcana at Tomix.
+  - **Quicksilver Lance (dash):** you flow through enemies as untouchable quicksilver, leaving each three steps toward gold; gold ones are flash-frozen and brittle. **Signature:** farther, and the silver trail keeps working for 2s. **Unlock:** beat the Alchemist rival twice.
+  - **Mint Step (dash):** you land in a stamped gold coin that turns everything under it toward gold. **Signature:** coins at both ends, gilding everyone at once. **Unlock:** shatter 15 gold enemies.
+  - **Gold Leaf Storm:** gold leaf whirls round you for 6s, each touch a step toward gold. **Unlock:** turn 50 enemies gold.
+  - **Crucible:** a pool of molten gold for 5s; a gold enemy that leaves it hardens into a brittle statue. **Unlock:** turn 150 enemies gold.
+  - **Golden Cage:** gold bars rise round a zone for 4s and keep the enemies inside; a caged gold enemy is brittle. **Unlock:** shatter 40 gold enemies.
+  - **Philosopher's Hoard:** every gold enemy near you collapses into coins at once, harder the more there are; silver ones turn gold. **Unlock:** kill 30 enemies by shattering them.
+  - **Electrum Arc:** lightning leaps between up to six enemies, silver and gold ones first; gold ones take double and are flash-frozen. **Unlock:** unlock 30 versions at Tomix.
+  - **Golden Rain:** gold ingots rain over a zone; the signature drops a great ingot at the end. **Unlock:** beat Azoth.
+- **Three gilded relics** (also hidden until the Alchemist falls; the statue's rewards page shows their progress):
+  - **Gold Leaf:** silver after 2 hits and gold after 5. **Unlock:** turn 25 enemies gold.
+  - **Electrum Coil:** each shatter arcs to the nearest gold enemy and shatters it too. **Unlock:** shatter 60 gold enemies.
+  - **Touchstone:** silver and gold enemies take 10% more of your damage. **Unlock:** gild 6 arcana at Tomix.
+- **Aurum Fist fixed:** the fists now always rise at the edge of the zone and drag enemies, lifted off the ground, into the middle (with a lone enemy the fist used to rise under it and never move, so it looked like the old fist).
+- **The Two Dragons' bodies** are now jointed body sections (a back fin, belly plates and scales) that turn to follow the curve of the body, instead of teardrop-shaped beads.
+## 2.4.55
+- **Aurum Fist reworked:**
+  - **Normal cast:** a golden circle opens over a zone. A golden fist rises under each enemy in it (up to five), grabs it and drags it to the middle, where they're slammed together for one big hit and gilded. Bosses are held in place but still struck.
+  - **Signature:** the fists haul everyone in, then a giant fist falls from above onto the pile, leaving them gold statues that your next hit shatters.
+- **The Two Dragons' bodies are thicker:** fifteen overlapping segments, wide at the neck and tapering to the tail (it was a thin chain).
+## 2.4.54
+- **Gilding at Tomix:** in a run, sacrifice an Alchemy arcana to gild the arcana you keep. It keeps its element and infusions, and its hits now build Aurification like the gold arcana's: enemies turn silver, then gold, and a frozen gold enemy shatters for double damage (triple gold on a kill). Gilding lasts the run, and Tomix's guide bar walks you through it.
+- **The Two Dragons use the game's own dragon art:** the Dragon Arc's heads (flame streaks trailing from the horns, open fanged jaws) and the Aqua Dragon's body, recoloured white for Solve and crimson-gold for Coagula, so they match the game's style.
+- **Aurum Fist:** a prominent thumb, folded up across the index finger with a gleaming nail.
+## 2.4.53
+- **Stone Fist is now the Aurum Fist** (Earth already has stone). The ground turns to gold and a heavy golden fist erupts under your target, hurling and gilding enemies, and golden spikes run on past it.
+  - **The fist:** broad and thick, with polished metal shading, flat knuckle plates, an engraved cuff set with a ruby, and a transmutation circle round the philosopher's stone on the back of the hand. It rises from a heap of gold nuggets, and a shine sweeps across it while it stands.
+  - **Signature:** two golden fists clap together.
+- **Aurification**, a combo for the gold arcana (Projection, Chrysopoeia, Aurum Fist, the Two Dragons):
+  - Each of their hits turns an enemy further toward gold: silver after 3 hits (it takes 10% more of your damage), gold after 6 (gilded: slowed, 20% more).
+  - A gold enemy that's frozen or turned to a statue is brittle: your next hit of any kind shatters it for double damage, and a kill that way drops triple gold.
+  - Stacks fade after 4s without a hit.
+- **New: The Two Dragons** (Alchemy): alchemy's white and red dragons, drawn as serpents, hunt the same enemy from opposite sides for 5s.
+  - **Solve,** the white, breathes a dissolving mist that slows. **Coagula,** the red, breathes gold.
+  - An enemy caught by both is transmuted in a burst and left a gold statue for a moment, so your next hit shatters it.
+  - **Signature:** they coil round the nearest enemy as an ouroboros and detonate.
+  - **Unlock:** beat the Alchemist's true form.
+- **New: Homunculi** (Alchemy): two of the game's elemental agents fight beside you for 12s, and every 4s each transmutes into the next element in a flash.
+  - **Signature:** three of them for 15s, each bursting in its element at the end.
+  - **Unlock:** beat the Homunculus 3 times.
+- **The Red Lion is a Fire arcana** now, so it's on the Fire page and doesn't wait for the Alchemist.
+## 2.4.52
+- **The Alchemy arcana are hidden until you beat the Primordial Alchemist.** They don't show in the books, drops, shops or on the statue's page before that. After its epilogue, an "Alchemy revealed" card lists the ones you've already earned, and the rest unlock as before.
+- **Seven new transmutation arcana** on the Alchemy page, each with its own pixel-art showpiece:
+  - **Projection:** the Stone's dust in a widening cone. Enemies it touches are gilded: gold, slowed, taking 20% more damage, and they burst into gold if they die gilded. *Signature:* a great coin falls, turning everything under it into gold statues that shatter into gold. *Unlock:* beat an Alchemist rival.
+  - **Chrysopoeia:** lead into gold, in two claps. A grey circle turns enemies to lead; the second clap turns them gold, bursting through them one after another. *Unlock:* beat 3 Alchemist rivals.
+  - **Stone Fist:** hands to the floor, and a stone fist with the alchemist's glowing mark erupts under your target, followed by a line of spikes. *Signature:* two fists rise and clap together, raising a ring of spikes. *Unlock:* beat the Primordial Alchemist twice.
+  - **Tria Prima:** salt, sulphur and mercury orbit you. Salt freezes, sulphur burns, mercury slows; then they form a triangle and detonate. *Unlock:* the Mercury Vial, Salt of Saturn and Sal Ammoniac relics.
+  - **Conjunction:** your last two elements braided into one twisting beam, hitting with each in turn. *Signature:* three strands. *Unlock:* 20 versions at Tomix.
+  - **Sublimation:** you turn to vapour and pass through enemies untouchable, striking each with your last element, then re-form in a burst. *Signature:* the vapour rains that element along your path. *Unlock:* slay 10 Blinking elites.
+  - **The Red Lion:** a lion of fire leaps from enemy to enemy, mauling each and leaving the ground burning. *Signature:* a great lion, five leaps. *Unlock:* beat the Flame Archon.
+- **The Grandmaster's Robe has its own look:** the undefeated champion.
+  - **The robe:** black with gold trim and a crimson sash, the hem braided gold like a title belt, a gold trophy cup on the back, and a floating gold laurel wreath with a white star.
+  - **Its flair:** the laurel glints now and then, and gold confetti bursts over you whenever you win a rival fight while wearing it.
+
+## 2.4.51
+- **The Alchemy page opens when you first beat the Primordial Alchemist.** Until then, the alchemy arcana sit on the Chaos page. The Alchemist's last words and its reward card mark the moment. (With WoL Arcanos, Alchemy joins its pages at that point.)
+- **New: the Alchemist rival.** Once the page is open, a Medium or Hard rival portal sometimes holds an adept who read the Alchemist's notes (config `RivalWizards.AlchemistRivalChance`, 0.1).
+  - **Its look:** a white-and-crimson robe with gold trim and the philosopher's stone on its back. It casts with the player's own arcana animations.
+  - **Its alchemy:** every attack draws its circle first, so you can see it coming.
+    - **Projection (new):** gold dust thrown in a cone; if it lands, you're gilded, slowed and glinting gold for a moment.
+    - **Decomposition:** a circle follows you, locks, then breaks down what's inside.
+    - **Transmutation Circle:** the floor turns into an element and pulses with its status.
+    - **Distillation Flask:** flasks arc onto small circles and shatter into elements.
+    - **Citrine Absorption:** a gold circle eats your projectiles, then throws them back as homing gold orbs.
+    - **Great Work:** six elements burst around you in turn, then the heart bursts crimson. It's also its signature: two rings and a blast across the whole array.
+  - **Its prize:** a chest (gold on Hard) and an Alchemy arcana you've unlocked.
+- **Tomix has his own look**, repainted from Tomi's book.
+  - **The book:** the cover is split between two elements, with a glowing seam where they mix, and the pair changes every few seconds. He has a white-gold emblem, gold-leaf trim, rainbow page edges, scorched parchment and a ribbon striped in the pair's colours.
+  - **Around him:** two element orbs circle the book and fuse in a flash when the pair changes, with a small transmutation circle under him.
+- **Fix: Radiant and Prism rivals never got WoL Arcanos' arcana.** They were silently skipped because those arcana have no game prefab. (Only with WoL Arcanos installed.)
+
+## 2.4.50
+- **The mod's robes list what they boost**, the way the game's own robes do, instead of flavour text. The wardrobe and shop show the stats ("- Increases Fire Damage"); the pause menu adds the numbers in the game's teal ("( +20% )").
+  - **White Mantle:** infused and Pure damage up, their cooldowns down.
+  - **Primordial robes:** their element's damage up, its cooldowns down, and its status chance up (Dawn and Prism have no status line).
+  - **Philosopher's Robe:** Pure damage up, and Pure status chance raised from 60% to 100%.
+  - **Grandmaster's Robe:** damage to wizards up.
+- **Hive Brood's icon** shows black slimes with white eyes, in the game's slime colours (it was green).
+
+## 2.4.49
+- **Echo of the Last Run is an Alchemy arcana** (it was Chaos), on the Alchemy page with crimson and white art.
+- **Fix: the Echo and Frost Familiars stood around.** The game's wizard AI kept trying its own Tornado, Fireball and Sword Throw whenever an enemy was in range. Allies aren't allowed those, but they stayed "ready", so the AI asked for one every frame and never moved. Allies now never ready them, so they run, dash, swing and cast like a teammate.
+- **Allies cast with animations:** each cast now stops, turns to the enemy, plays the cast animation, winds up and fires, instead of the arcana popping out mid-run.
+- **Rivals and wizard bosses cast like the player:** each arcana plays the animation the player uses for it (forehand and backhand swings, the two-handed burst, the ground slam, a kick, a charge...), wherever the wizard's animator has it, and the wizard's own cast pose otherwise.
+- **Fix: wizards facing left had no cast animation.** The game mirrors left-facing animations from the right-facing ones, and the mod asked for left-facing ones that don't exist, so they kept running in place while casting.
+
+## 2.4.48
+- **Every wizard boss now wears its own robe** (repainted from the game's wizard sprites, every pose and direction):
+  - **The eight Primordial Archons:**
+    - **Flame:** fire orange with flame-gold trim, a fire sign and a crown.
+    - **Tide:** ice blue and white with a water sign.
+    - **Stone:** earth brown with moss trim and an earth sign under a mountain crown.
+    - **Gale:** mint and white with an air sign.
+    - **Storm:** midnight blue with lightning-yellow trim and a bolt.
+    - **The Chaos Sovereign:** black-violet with magenta trim and a chaos star.
+    - **Dawn:** gold and white with a sun and a halo.
+    - **Prism:** rainbow bands with a prism gem.
+  - **Citrinitas:** citrine gold with white trim, a citrine gem on its back, amber eyes and a gold halo. It still takes on the colours of what it absorbs.
+  - **The Shade:** a ghostly robe tinted with its Master's element, the trim and eyes glowing, the hem torn. It's still half-transparent.
+  - **The Homunculus and its lesser copies:** grown in a flask, with pale green skin and robe, brass trim, a brass moon on its back, red eyes and a bubble over its head.
+  - **The Alchemist's true form** wears each child's Primordial robe as it takes on that element. **The Pure Alchemist** has its own robe: pearl white, an iridescent hem and sign, and a crowned halo.
+  - **The Rebis** wear their robes from the moment they appear (they showed their plain element robes during the intro before).
+- **The Primordial Alchemist's robe** stays white, now with a hint of every element: its hem banded fire, water, earth, wind, thunder and chaos, and the sign on its back in all six.
+- **Your robes look like their bosses':** the White Mantle dresses you as the Alchemist, the Philosopher's Robe as the Philosopher, and each Primordial robe as its Archon. Taking one off brings your own colours back.
+## 2.4.47
+- **Fix: Hive Brood's slimes and Coffin Volley's icon showed balls.** The art was taken from the enemy prefab's biggest sprite, which is its round shadow (a 64x64 disc), not its body. They now use the game's own sprites by name, in their real colours: the mini slime (BlobMiniIdle, hopping with its wind-up frame BlobMiniWindup) and the thrown coffin block (CoffinBlock, with its skull).
+## 2.4.46
+- **Fix: Hive Brood's slimes were invisible, and Coffin Volley's icon was wrong.** The enemy's prefab material carries a different palette than the one the game uses for them, so the decode came out clear or off-colour. The real palettes (the blob's and the Coffin Knight's) are used first now. A decode that comes out mostly invisible falls back to a colour ramp, and if the blob sprite can't be read at all, Hive Brood uses a drawn slime in the same style.
+- **Frost Familiars** no longer speak.
+- **Allies stop standing around:** the Echo and Frost Familiars used the duel AI's short chase radius. When an enemy was out of it they walked back to their spawn point and stood idle. Their chase now reaches across the room.
+- Homunculus Mimic confirmed copying your arcana (from the 2.4.45 log).
+## 2.4.45
+- **Fix: Homunculus Mimic, Echo of the Last Run and Frost Familiars aimed their casts at you.** The caster was given a position where it expected a direction, and an allied caster's own aim fell back to the nearest player. Their copies and spells went the wrong way or landed on you and did nothing (the Echo's "broken water spells"). Allied casters now aim at the nearest enemy.
+- **Echo and Frost Familiars stop idling:** when the nearest enemy is far, they blink beside it (a ripple and sparks where they leave and land), then cast.
+- **Hive Brood:** the slimes are the game's slime enemies (dark goo, white eyes, glossy highlights). The highlights are translucent, and drawing them opaque made the white balls.
+- **Coffin Volley's icon** is the Coffin Knight's block in its real colours (dark stone with a skull), no longer squashed.
+- **Ember Wings:** dragon wings (bones, finger spars, dark membrane with a glowing rim and scalloped edges), set at your shoulders.
+- **Cyclops Beam, redrawn:** a crackling pixel beam sweeps from a glowing ring at your hands, arcs flicking along it, a flare where it lands. The signature's beam is twice as thick.
+## 2.4.44
+- **New: robes of their own for the mod's great wizards,** repainted frame by frame from the game's own wizard sprites (every animation, every direction), keeping the game's hit flash and effects:
+  - **The Primordial Alchemist:** a white robe with crimson trim along the hem, the hood and the cuffs, an alchemical triangle on its back, crimson eyes and a pale halo floating over its head. Its true form still takes on its elements.
+  - **The Philosopher:** crimson and gold, with a gold hem and hood, a gold sun on its back, red eyes, and a floating gold crown set with a red stone.
+  - **The Rebis:** Sol in warm halves (gold and sun-orange) with a red sun on its back, and Luna in cool halves (silver and blue, mirrored) with a gold crescent. Each has a small crown, and their tunics and eyes take their element's colour.
+## 2.4.43
+- **Fix: allied casters hit enemies now.** The Echo of the Last Run, the Homunculus' hand and Frost Familiars cast with the enemies' target list, so their arcana could only hit you (the Echo's rock ball "did nothing"). Their attacks are yours now: they hit enemies and count as your damage.
+- **Homunculus Mimic:** its floating hand (the card's hand) hovers behind your shoulder while it's open, crackling, and casts a copy of each arcana you cast 0.35s later at half damage. If enemies can't cast that arcana, it casts one of the same element (always the same one for a given arcana). The hand's caster no longer vanishes partway through.
+- **Echo of the Last Run:** it now casts its arcana at the nearest enemy itself (the team AI aimed them at you). Most arcana have no enemy version, so it's topped up to four with its element's own.
+- **Frost Familiars:** icy little wizards (they were plain dark ones) casting Frost arcana at enemies.
+- **Hive Brood:** the slimes look like the game's blobs, green (they were drawn white).
+- **Distillation Flask:** the flask is really thrown: it tumbles through the air and shatters. **Signature:** a great flask with all six elements, a wider circle and a final blast.
+- **Ember Wings, rebuilt:** fire wings spread from your back and flap, flinging flame feathers that home on enemies. **Signature:** wings twice the size for 4s, quicker, ending in a ring of feathers and a blast of flame.
+- **Sura's Aegis:** the shield is the game's own now, so the HUD's shield bar shows how much is left. A pixel bubble pulses around you, its runes circling; its ring shrinks as the shield drains and flashes when hit. The spirit bobs.
+- **Fire Cyclone:** a spinning pixel fire tornado rides on it (twice the size for the signature).
+- **Every expansion signature opens with a burst in its element:** a circle traced at your feet, waves of arcs, a fountain of sparks and a shake.
+- **Citrine Absorption and Rebis Tether** are alchemy arcana now (Alchemy page).
+- **Coffin Volley's icon** is the Coffin Knight's block itself.
+## 2.4.42
+- **New icons for all 43 expansion arcana:** hand-placed pixel art in the game's own format (16x16, its element colour ramps, lit from the top-left; Chaos black with a purple rim; the alchemical ones white and crimson). A PNG in `icons/` still replaces any of them.
+- **Three new arcana:**
+  - **Ground Transmutation** (Earth, unlock 3 Earth versions at Tomix): a circle at your feet, then a line of stone spikes breaks out of the floor toward your aim, arcs running between them, staggering what they hit. Signature: two lines.
+  - **Spark Line** (Fire, unlock the Catalyst relic): an alchemic spark runs along the floor to your target, then the whole line bursts into flame. Signature: three lines.
+  - **Decomposition** (Alchemy, slay 10 Splitting elites): a circle marks the nearest enemy; a moment later arcs close in and break it down for heavy damage, and if that kills it, it bursts. Signature: up to three enemies.
+
+## 2.4.41
+- **The alchemical arcana now cast as alchemy.** Transmutation circles are drawn on the floor in pixel art, at the game's own pixel size. They trace themselves stroke by stroke with a white-hot tip, glow and pulse, then dissolve. Arcs of alchemic energy crackle out of them, with sparks and a ripple at your feet as you cast. All of it is drawn in code; nothing is copied.
+  - **Transmutation Circle:** a double ring holding a band of alchemical signs and a hexagram. Arcs run along the rim, and it pulses faster while you stand inside.
+  - **Element Theft:** a siphon circle under the target, then arcs in the stolen element run from it to you. After the hit, the element streams into you as sparks, and it crackles around you while you hold it.
+  - **Great Work:** the squared circle (the old sign of the philosopher's stone) with the four elements around it. Each element bursts from a small node circle bearing its sign, with arcs running out to it. The signature ends in a storm of arcs. The bursts now stay where you cast it rather than following you.
+  - **Distillation Flask:** an alembic circle where the flask lands, with a node for each element of your build. Arcs run from the nodes into the middle as it bursts.
+  - **Homunculus Mimic:** a vessel circle as it opens. The hand crackles while it's open, and each copied cast starts from a small circle at the hand with an arc to the target.
+- **Colour:** crimson and white (Rubedo, the philosopher's stone) by default. Set `Arcana.AlchemyColour` to `Azure` for blue and white.
+## 2.4.40
+- **The Alchemy page no longer needs WoL Arcanos.** Without it, the mod draws the page itself: an Alchemy row on the element page of Tomi's and Tomix's books (the seven rows share the space the six had), its tab in the card view, and its small icon on the cards, with up and down cycling through all seven. With Arcanos installed, Alchemy still joins Arcanos' own pages instead, so the two never draw rows over each other.
+- **Your art for it** works the same either way: `icons/AlchemyElement.png`, or `_Color` (the selected row), `_Tinta` (the other rows), `_Lista` / `_ListaElegido` (the card-view tab, plain and selected) and `_Mini` (the small card icon).
+- **Safety:** the card view's tab refresh skips a tab it can't find a marker for instead of throwing, so the book can't get stuck on a new element.
+## 2.4.39
+- **New: the Alchemy page.** The element-shifting arcana (Transmutation Circle, Element Theft, Great Work, Distillation Flask, Homunculus Mimic) have their own Alchemy row, card-view tab and mini icon in Tomi's and Tomix's books, with the philosopher's stone (circle, triangle and heart) as its icon in gold and crimson. It joins WoL Arcanos' book pages (the game and LegendAPI draw none for new elements), so it needs Arcanos installed; without it those arcana stay on the Chaos page.
+- **Your art for it:** `icons/AlchemyElement.png` replaces its icon everywhere, or `AlchemyElement_Color / _Tinta / _Lista / _ListaElegido / _Mini.png` one by one (see `icons/ICONS.md`).
+## 2.4.38
+- **Echo of the Last Run** now casts your last run's arcana (it was using the wizard AI's own spells, like Blizzard). With no last run recorded, it takes your current build.
+- **Homunculus Mimic** really mimics now: each arcana you cast is cast again a moment later by the Homunculus' invisible hand, at half damage. (Arcana enemies can't cast are mimicked as a burst of their element.)
+- **Wall Wave** raises rows of Atlas' own stone pillars that march forward; they block enemies, never you, then shatter. Its card shows pillars lined up.
+- **Hive Brood** sends tiny slimes (the game's blob, small) crawling to enemies; its card shows a slime. **Coffin Volley**'s card shows the coffin block.
+- **The alchemical arcana** (Transmutation Circle, Element Theft, Great Work, Distillation Flask, Homunculus Mimic) have white and crimson (Rubedo) art.
+- **Fix:** the alchemical arcana were missing from the books (their element had no page). They're on the Chaos page until the mod draws an Alchemy page of its own.
+- **Thunder Duet removed** (three arcana in one was too much).
+## 2.4.37
+- **Fix: Tomi's (and Tomix's) book got stuck.** Congelation was filed under Ice, an element the spellbook has no page for, and opening the book broke. It's a Water arcana now.
+- **Fix: Sura's Aegis dragged you down.** Its spirit's collision now stays off every frame (as Chaos Ascension's does).
+- **New: the Alchemy element.** The element-shifting arcana (Transmutation Circle, Element Theft, Great Work, and the new Distillation Flask and Homunculus Mimic) have their own Alchemy page in Tomi's and Tomix's books (LegendAPI's element system, as WoL Arcanos adds its pages).
+- **New: the rest of the expansion, 19 more arcana** (41 in all):
+  - **Fire:** Heel Drop (a real leap, then the game's meteors rain around you), Ember Wings (fans of Zeal's Fire Arcs from both sides).
+  - **Water:** Glacier Dash (dash on freezing ice, icicles burst after), Frost Familiars (two small frost wizards fight for you), Water Barrage (Freiya's ultimate), Ice Bulwark (enemy projectiles that reach you are turned back as yours).
+  - **Earth:** Wall Wave (rows of rock surge forward), Coffin Volley (bouncing Coffin Knight blocks), Hive Brood (crawling poison blobs that burst into poison).
+  - **Air:** Air Rail (cutting wind rails), Twister Slide (slide inside a twister, dragging enemies), Pickpocket Gust (pulls every coin and health drop to you).
+  - **Lightning:** Cyclops Beam (a sweeping crackling beam), Thunder Duet (Thunder Drum and Shock Net at once).
+  - **Chaos:** Chaos Grab (Sura's coils drag enemies in), Ouroboros Coil (two Council Echoes at once), Echo of the Last Run (your last run's wizard fights beside you).
+  - **Alchemy:** Distillation Flask (bursts in the element and status of every arcana you carry), Homunculus Mimic (your casts are mimicked as element bursts).
+- **Icons:** any arcana whose card art the game doesn't have now falls back to its element's card. You can replace any arcana's art with your own: drop `<ID>.png` into the mod's `icons` folder (the file names are in `icons/ICONS.md`, which this release installs).
+- **New progress:** facing the Echo of your last run is counted (for its arcana).
+## 2.4.36
+- **Sky Javelin** now drops the game's real Thunder Javelin from the sky (the one from Thunder Drop and the twins' Sky Javelin), with its own lightning burst, plus a lightning hit. As your signature, three javelins on the nearest enemies.
+- **Atlas' Leap** is a real jump now: your own jump arc (as Flame Leap and Thunder Drop use it) in the ground-slam pose, safe over pits and untouchable in the air, landing in a crater with rock bursts and a ring of rocks forming.
+- **No more generic explosions on the expansion arcana:** their hits show their element's own game effects (flame geysers, water bursts, ice bursts, rocks forming, wind bursts, lightning hits, chaos geysers, golden sparkles). That covers Great Work, Undertow, Wandering Spirits, Element Theft, Coagulation's crack and the rest.
+- **Overcharge** shows lightning sparks instead of fire, and its arc a lightning hit. **Citrine Absorption** uses golden sparkles. **Congelation** shows snow.
+## 2.4.35
+- **New: 22 expansion arcana** (EXPANSION_COMPENDIUM.md, first wave), each with its own unlock shown on the statue's rewards page:
+  - **Fire:** Fire Cyclone (a fire vortex that pulls enemies, trails flame and spits embers), Kindling Seal (marked enemies explode on death and spread the mark), Vacuum Burst (Zeal's implosion), Calcination (your attacks burn, Fire hits harder).
+  - **Water / Ice:** Undertow (crashing water that drags enemies to you), Congelation (your slows become freezes).
+  - **Earth:** Golem Slam (a staggering slam), Coagulation (petrify: stunned, +30% damage taken, then they crack), Atlas' Leap (leap and slam with a ring of stone bursts).
+  - **Air:** Pressure Wave (Shu's), Slipstream (a wind lane: you speed up, enemies slow), Wandering Spirits (wind spirits drift through walls and burst).
+  - **Lightning:** Overcharge (next hits deal 80% more and arc), Tele Strike (blink between enemies striking each), Sky Javelin (a lightning javelin crashes down).
+  - **Chaos:** Sura's Aegis (her chaos spirit shields you, then shatters), Shade's Pools (draining pools that heal you a little), Citrine Absorption (absorb enemy projectiles, return golden orbs), Rebis Tether (linked enemies share damage).
+  - **Alchemical:** Transmutation Circle (stand in it: your arcana take the element you last hit), Element Theft (steal an elemental enemy's element), Great Work (every element you've unlocked bursts around you).
+- **New progress for the unlocks:** elite traits slain, bestiary fights won, the Shade, Ouroboros and the Rebis beaten, infusion trials cleared.
+- **Test key:** Alt+A now drops the 22 expansion arcana (Alt+R unlocks them in Tomi's book for the session).
 ## 2.4.34
 - **No more startup freeze (Steam Deck):** the setup that lets enemies and rivals cast player arcana safely used to patch about 570 game methods in one go when the game loaded, freezing it for around 20 seconds. Now it covers only arcana enemies can actually cast, and does a little each frame while you're at home (title, Hub, your room), pausing during runs. Whatever an enemy is given is set up the moment it gets it, so nothing waits on the background pass.
 - **Lighter every frame:** that setup's per-projectile check (which ran on your own spells too) now skips itself when no enemy-cast arcana exist, which is most of the time.

@@ -11,7 +11,7 @@ namespace WolHybridBosses
     //     (v1.1.8: his journal is gone; the book itself shows each arcana's versions.)
     //   - Runs: he (not Tomi) comes to the arcana merchant, and his book is where you infuse.
     //   Tomi's own book is the game's again, with nothing of ours in it.
-    // He's a recoloured spellbook NPC (Tomi's prefab on the Radiant ramp: gold), with a name over his head. Talking to
+    // He's Tomi's spellbook NPC with his own look (v2.4.51: TomixArt / TomixLook), with a name over his head. Talking to
     // him skips Tomi's dialogue (it would show Tomi's name and portrait): he says one of his own lines in the speech
     // box and opens his book straight away.
     internal class TomixMark : MonoBehaviour
@@ -19,39 +19,8 @@ namespace WolHybridBosses
         static GUIStyle nameStyle, subStyle;
         static Font styleFont;
 
-        // v1.1.2: his pages glow through every element in turn: a soft tint that fades from one element's colour to
-        // the next (the book's own detail stays; a full recolour flattened it into a yellow blob), with a little burst of
-        // the element as each one arrives. An infusion tome, not a blue Tomi.
-        static readonly ElementType[] Cycle = { ElementType.Fire, ElementType.Water, ElementType.Earth, ElementType.Air, ElementType.Lightning, ElementType.Chaos, ElementType.Ice };
-        const float StepSeconds = 1.8f;
-        SpriteRenderer[] parts;
-        Color[] baseColours;
-        int lastStep = -1;
-
-        void Start()
-        {
-            parts = GetComponentsInChildren<SpriteRenderer>(true);
-            baseColours = new Color[parts.Length];
-            for (int i = 0; i < parts.Length; i++) baseColours[i] = parts[i] != null ? parts[i].color : Color.white;
-        }
-
-        void Update()
-        {
-            if (parts == null) return;
-            float t = Time.time / StepSeconds;
-            int step = Mathf.FloorToInt(t) % Cycle.Length;
-            float f = Mathf.SmoothStep(0f, 1f, Mathf.Clamp01((t - Mathf.Floor(t)) * 2.5f)); // fade in the first 40% of a step
-            Color from = Infusion.ColorOf(Cycle[(step + Cycle.Length - 1) % Cycle.Length]), to = Infusion.ColorOf(Cycle[step]);
-            Color glow = Color.Lerp(from, to, f);
-            Color tint = Color.Lerp(Color.white, glow, 0.5f + 0.08f * Mathf.Sin(Time.time * 4f));
-            for (int i = 0; i < parts.Length; i++)
-                if (parts[i] != null) parts[i].color = new Color(baseColours[i].r * tint.r, baseColours[i].g * tint.g, baseColours[i].b * tint.b, baseColours[i].a);
-            if (step == lastStep) return;
-            lastStep = step;
-            Player p = Elites.Player0;
-            if (p != null && Vector2.Distance(p.transform.position, transform.position) < 14f)
-                HitFlair.Spawn(transform.position + new Vector3(0f, 0.9f, 0f), Cycle[step], parts.Length > 0 ? parts[0] : null);
-        }
+        // v1.1.2 tinted his whole sprite through every element in turn; v2.4.51: his own look instead (TomixLook: the
+        // book repainted in two mixing elements, rainbow page edges, gold leaf, two orbiting elements that fuse).
         void OnGUI()
         {
             if (TomiInfusion.MenuOpen || ModifiersMenu.IsOpen || LeagueMenu.IsOpen || NocturneMenu.IsOpen) return;
@@ -144,6 +113,7 @@ namespace WolHybridBosses
         {
             if (npc == null || npc.GetComponent<TomixMark>() != null) return;
             npc.gameObject.AddComponent<TomixMark>();
+            npc.gameObject.AddComponent<TomixLook>(); // v2.4.51: his own look
             npc.name = "HB_Tomix";
             Plugin.Log.LogInfo("TOMIX is here at " + (Vector2)npc.transform.position);
         }

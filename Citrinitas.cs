@@ -40,6 +40,7 @@ namespace WolHybridBosses
             if (e == null) return;
             RecolorEngine.RecolorBody(e, "Radiant~Pure", false);
             try { WhiteAura.Attach(e.transform, e.spriteRenderer != null ? e.spriteRenderer.material : null, new Color(1.6f, 1.35f, 0.6f, 0.55f)); } catch (Exception) { }
+            RobeArt.Dress(e, RobeArt.Citrinitas); // v2.4.48: its own robe (citrine gold, a gem, a halo)
             CitrinitasCore core = e.gameObject.GetComponent<CitrinitasCore>() ?? e.gameObject.AddComponent<CitrinitasCore>();
             core.Owner = e;
             Plugin.Log.LogInfo("CITRINITAS ready");

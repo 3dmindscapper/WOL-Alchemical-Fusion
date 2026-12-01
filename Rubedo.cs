@@ -245,9 +245,9 @@ namespace WolHybridBosses
                 name = Name,
                 unlockCondition = () => Unlocked,
                 customMod = (player, on, outfitChange, stat) => { Worn = on; Plugin.Log.LogInfo("ROBES " + Name + (on ? " worn" : " taken off")); },
-                customDesc = (showNumbers, stat) => showNumbers
-                    ? "Your Pure arcana inflict their status at full chance and gain the +10% infusion bonus, on top of striking each enemy's weakness."
-                    : "Rubedo: the last stage of the Great Work. The elements, finally one.",
+                customDesc = (showNumbers, stat) => RobeText.Lines(showNumbers, // v2.4.50: its boosts, like the game's robes
+                    RobeText.Up("Pure Damage", Infusion.DamageBonus),
+                    RobeText.UpBy("Pure Status Chance", Mathf.RoundToInt(Albedo.StatusShare * 100f) + "% to 100%")),
             });
         }
     }

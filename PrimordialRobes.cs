@@ -42,13 +42,26 @@ namespace WolHybridBosses
 
         internal static int UnlockedCount { get { int n = 0; foreach (PrimordialRobe r in All) if (r.Unlocked) n++; return n; } }
 
-        static string Pct(float f) { return Mathf.RoundToInt(Mathf.Abs(f - 1f) * 100f) + "%"; }
-
-        internal static string Describe(PrimordialRobe r)
+        // v2.4.50: a line per boost, like the game's robes ("- Increases Fire Damage ( +20% )").
+        internal static string Describe(PrimordialRobe r, bool showNumbers)
         {
             string els = string.Join(" and ", r.Matches);
-            return els + " arcana deal +" + Pct(r.Damage) + " damage and cool down " + Pct(r.Cooldown) + " faster"
-                + (r.Status > 0f ? ", and their status lands " + Mathf.RoundToInt(r.Status * 100f) + "% more often" : "") + ". You take the " + r.Element + " Archon's look.";
+            List<RobeText.Line> l = new List<RobeText.Line> { RobeText.Up(els + " Damage", r.Damage), RobeText.Down(els + " Cooldowns", r.Cooldown) };
+            if (r.Status > 0f) l.Add(RobeText.UpBy(StatusName(r.Element), "+" + Mathf.RoundToInt(r.Status * 100f) + "%"));
+            return RobeText.Lines(showNumbers, l.ToArray());
+        }
+
+        static string StatusName(string element)
+        {
+            switch (element)
+            {
+                case "Fire": return "Burn Chance";
+                case "Water": return "Freeze Chance";
+                case "Earth": return "Poison Chance";
+                case "Wind": return "Slow Chance";
+                case "Thunder": return "Shock Chance";
+                default: return element + " Status Chance";
+            }
         }
 
         // Plugin startup, beside the White Mantle (data only).
@@ -80,7 +93,7 @@ namespace WolHybridBosses
                     else if (wornPrefix == captured.Prefix) wornPrefix = null;
                     Plugin.Log.LogInfo("ROBES " + captured.Name + (on ? " worn" : " taken off"));
                 },
-                customDesc = (showNumbers, stat) => showNumbers ? Describe(captured) : captured.Flavour,
+                customDesc = (showNumbers, stat) => Describe(captured, showNumbers),
             });
         }
 
@@ -165,15 +178,27 @@ namespace WolHybridBosses
             {
                 if (current != "Philosopher") Clear();
                 owner = p; current = "Philosopher";
-                RecolourKey(p, "Rubedo");
+                RobeArt.DressPlayer(p, RobeArt.Philosopher); dressed = RobeArt.Philosopher; // v2.4.48: the Philosopher's own robe
                 if (aura == null || aura.transform.parent != p.transform) aura = WhiteAura.Attach(p.transform, p.spriteRenderer != null ? p.spriteRenderer.material : null, new Color(1.6f, 0.7f, 0.45f, 0.5f));
+                return;
+            }
+            if (r == null && NecroRobe.Worn && p != null) // v2.4.60: the Necromancer's robe, violet smoke and green wisps
+            {
+                if (current != "Necromancer") Clear();
+                owner = p; current = "Necromancer";
+                RobeArt.DressPlayer(p, RobeArt.Necromancer); dressed = RobeArt.Necromancer;
+                if (aura == null || aura.transform.parent != p.transform) aura = WhiteAura.Attach(p.transform, p.spriteRenderer != null ? p.spriteRenderer.material : null, new Color(0.9f, 0.6f, 1.3f, 0.45f));
+                AlchemyArt.Motes((Vector2)p.transform.position + new Vector2(UnityEngine.Random.Range(-0.3f, 0.3f), 0.3f), 2, Necro.Doom, 0.2f, 0.6f);
+                if (UnityEngine.Random.value < 0.5f) AlchemyArt.Motes((Vector2)p.transform.position + new Vector2(0f, 1.45f), 1, Necro.Ecto, 0.1f, 0.5f); // a glint off the crown's gem
                 return;
             }
             if (r == null && GrandmasterRobe.Worn && p != null) // the Grandmaster's gold aura
             {
                 if (current != "Grandmaster") Clear();
                 owner = p; current = "Grandmaster";
+                RobeArt.DressPlayer(p, RobeArt.Grandmaster); dressed = RobeArt.Grandmaster; // v2.4.52: the champion's regalia
                 if (aura == null || aura.transform.parent != p.transform) aura = WhiteAura.Attach(p.transform, p.spriteRenderer != null ? p.spriteRenderer.material : null, new Color(1.5f, 1.3f, 0.7f, 0.45f));
+                AlchemyArt.Motes((Vector2)p.transform.position + new Vector2(UnityEngine.Random.Range(-0.25f, 0.25f), 1.45f), 1, AlchemyArt.Gold, 0.1f, 0.5f); // a glint off the laurel
                 return;
             }
             if (r == null || p == null) { if (current != null) Clear(); return; }
@@ -181,7 +206,8 @@ namespace WolHybridBosses
             owner = p;
             current = r.Prefix;
             if (cdMod == null) cdMod = new NumVarStatMod("HB_Primordial", r.Cooldown, 10, VarStatModType.Multiplicative, false);
-            Recolour(p, r);
+            RobeArt.RobeLook look = RobeArt.ForPrefix(r.Prefix); // v2.4.48: the Archon's own robe
+            if (look != null) { RobeArt.DressPlayer(p, look); dressed = look; } else Recolour(p, r);
             if (aura == null || aura.transform.parent != p.transform)
             {
                 Color c = ElementalGiants.ElementColor(r.Prefix);
@@ -234,8 +260,11 @@ namespace WolHybridBosses
                 if (!now.Contains(id)) { try { cooldowns[id].ModifyMod(StatData.cdStr, cdMod, false); } catch (Exception) { } cooldowns.Remove(id); }
         }
 
+        RobeArt.RobeLook dressed;
+
         void Clear()
         {
+            if (dressed != null) { RobeArt.Undress(owner ?? Elites.Player0, dressed); dressed = null; }
             foreach (KeyValuePair<Material, Texture> kv in originals) if (kv.Key != null) kv.Key.SetTexture("_Palette", kv.Value);
             originals.Clear();
             if (cdMod != null) foreach (KeyValuePair<string, StatData> kv in cooldowns) { try { kv.Value.ModifyMod(StatData.cdStr, cdMod, false); } catch (Exception) { } }
@@ -277,13 +306,32 @@ namespace WolHybridBosses
                 name = Name,
                 unlockCondition = () => Unlocked,
                 customMod = (player, on, outfitChange, stat) => { Worn = on; Plugin.Log.LogInfo("ROBES " + Name + (on ? " worn" : " taken off")); },
-                customDesc = (showNumbers, stat) => showNumbers
-                    ? "Your attacks deal +" + Mathf.RoundToInt((WizardDamage - 1f) * 100f) + "% damage to wizards: rivals, Archons, the Council and Sura."
-                    : "Only the league's Grandmaster wears gold. Every rival knows it.",
+                customDesc = (showNumbers, stat) => RobeText.Lines(showNumbers, RobeText.Up("Damage to Wizards", WizardDamage)), // rivals, Archons, the Council and Sura
             });
         }
 
         internal static bool IsWizard(Entity e) { return e is Contestant || e is Boss; }
+
+        // v2.4.52: a win in the Grandmaster's Robe: gold confetti bursts over you, streamers arc out, the laurel flares.
+        internal static void Celebrate()
+        {
+            if (!Worn) return;
+            Player p = Elites.Player0;
+            if (p == null) return;
+            try
+            {
+                Vector2 at = (Vector2)p.transform.position + new Vector2(0f, 0.8f);
+                AlchemyArt.Motes(at, 18, AlchemyArt.Gold, 0.6f, 3.2f);
+                AlchemyArt.Motes(at, 10, AlchemyArt.Of(ElementType.Fire), 0.6f, 2.8f);
+                AlchemyArt.Motes(at, 10, AlchemyArt.Of(ElementType.Water), 0.6f, 2.8f);
+                AlchemyArt.Motes(at, 8, AlchemyArt.Main, 0.6f, 3f);
+                for (int i = 0; i < 6; i++) AlchemyArt.Bolt(at + new Vector2(0f, 0.5f), 30f + i * 24f, 2, AlchemyArt.Gold, false, 0.18f);
+                AlchemyArt.Ripple(p.transform.position, AlchemyArt.Gold);
+                AlchemyArt.After(0.25f, () => { if (p != null) AlchemyArt.Motes((Vector2)p.transform.position + new Vector2(0f, 1.5f), 12, AlchemyArt.Gold, 0.3f, 2f); });
+                X.Shake(0.15f);
+            }
+            catch (Exception) { }
+        }
     }
 
     // The bonus is applied per hit (it depends on who is hit): the damage is raised for this TakeDamage and put back.

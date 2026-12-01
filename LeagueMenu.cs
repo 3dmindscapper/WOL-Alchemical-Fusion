@@ -184,6 +184,7 @@ namespace WolHybridBosses
                 Entry("The Alchemist's Pact", "The statue's fourth page: run modifiers you toggle (each adds heat). Finish a run to raise your best Pact level; your best unlocks the infusion relics, and (with a win over their Master) the Council arcana. At Pact 0 runs are untouched."),
                 Entry("Infusion relics", "Catalyst (infusion bonus +20%), Mercury Vial (every third dual cast carries both statuses), Retort (Tomix refunds 40%), Salt of Saturn (Tomix 40% cheaper, costs health), Sal Ammoniac (Pure attunements count double). Unlocked by the Pact."),
                 Entry("Council arcana", "Cast a Council Master's own attacks from you; your signature changes them (bigger, a blast, a split...). Each unlocks by beating that Master in a changed Council fight (corrupted, radiant, prismatic, infused or purified) and reaching its best Pact level; Sura's by beating Sura herself (Chaos Wave at Pact 5, Chaos Ascension at Pact 15). The statue's rewards page shows each condition. Real arcana: they drop, sell and infuse like any other."),
+                Entry("Expansion arcana", "73 arcana built from the bosses' and special enemies' own attacks and the mod's systems: a fire cyclone, a sealing mark that chains deaths, petrification, a wind lane, blinking lightning strikes, Sura's chaos spirit as a shield, the Shade's pools, the Rebis' bond, an element-stealing circle... Each unlocks its own way (Council wins and the Pact, the League, elite traits slain, bestiary fights, the new bosses, Tomix versions, trials): the rewards page shows how."),
                 Entry("Echoes", "A Council Master's ghost fights beside you for a while with its own attacks (15s cooldown). Beat the Master in its Purified form with a best Pact of 8; Sura's Echo for beating her at Pact 10. Azoth's Mirror (beat Azoth): a small wizard of you fights beside you."),
                 Entry("Version borders", "Fused, dual and Pure arcana have a border in their colours on cards, shop cards, the HUD and Tomix's book."),
                 Entry("Chaos stages", "Some stages turn Chaos: purple tiles, Chaos enemies and giants, better rewards, and that section's Council member corrupted."),
@@ -256,7 +257,7 @@ namespace WolHybridBosses
             }
             y += 6f;
             List<string> unlocks = new List<string>();
-            foreach (AlchemyRelicDef d in AlchemyRelics.All) unlocks.Add((AlchemyRelics.Unlocked(d) ? "<color=#ffd27a>" : "<color=#8a8680>") + d.Name + " (" + d.PactLevel + ")</color>");
+            foreach (AlchemyRelicDef d in AlchemyRelics.All) if (d.Unlock == null) unlocks.Add((AlchemyRelics.Unlocked(d) ? "<color=#ffd27a>" : "<color=#8a8680>") + d.Name + " (" + d.PactLevel + ")</color>");
             foreach (AlchemicalArcanaDef a in AlchemicalArcana.All) if (a.PactLevel > 0) unlocks.Add((AlchemicalArcana.Unlocked(a) ? "<color=#ffd27a>" : "<color=#8a8680>") + a.Name + " (" + a.PactLevel + ")</color>");
             string ul = "Unlocks by best Pact cleared: " + string.Join(", ", unlocks.ToArray());
             float uh = wrap.CalcHeight(new GUIContent(ul), box.width - 60f);
@@ -274,12 +275,14 @@ namespace WolHybridBosses
             List<bool> open = new List<bool>();
             foreach (AlchemyRelicDef d in AlchemyRelics.All)
             {
+                if (d.Alchemy && !AlchemyElement.Open) continue; // v2.4.56: the gilded relics stay secret until the Alchemist falls
                 Sprite s = null; try { s = AlchemyRelics.Icon(d); } catch (Exception) { }
-                cells.Add(new KeyValuePair<Sprite, string[]>(s, new[] { d.Name + "  (relic)", "Best Pact " + d.PactLevel }));
+                cells.Add(new KeyValuePair<Sprite, string[]>(s, new[] { d.Name + "  (relic)", d.Unlock != null ? AlchemyRelics.How(d) : "Best Pact " + d.PactLevel }));
                 open.Add(AlchemyRelics.Unlocked(d));
             }
             foreach (AlchemicalArcanaDef a in AlchemicalArcana.All)
             {
+                if (AlchemicalArcana.Hidden(a)) continue; // v2.4.52: the Alchemy arcana stay secret until the Alchemist falls
                 Sprite s = null; try { s = AlchemicalArcana.Icon(a); } catch (Exception) { }
                 string how = a.How ?? (a.PactLevel > 0 ? "Best Pact " + a.PactLevel : "Beat Azoth"); // v2.4.19: each arcana says how it unlocks
                 string shown = a.Name; try { string n = TextManager.GetSkillName(a.ID); if (!string.IsNullOrEmpty(n)) shown = n; } catch (Exception) { } // v2.4.9: the arcana's own name

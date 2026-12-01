@@ -49,11 +49,43 @@ namespace WolHybridBosses
                     Wearing = on;
                     Plugin.Log.LogInfo("MANTLE robe " + (on ? "worn" : "taken off"));
                 },
-                customDesc = (showNumbers, stat) => showNumbers
-                    ? "Infused and dual arcana deal +" + Mathf.RoundToInt((WhiteMantle.DamageBonus - 1f) * 100f) + "% damage and cool down " + Mathf.RoundToInt((1f - WhiteMantle.CooldownFactor) * 100f) + "% faster. You glow white."
-                    : "Woven from the Primordial Alchemist's essence. Infused arcana grow stronger.",
+                customDesc = (showNumbers, stat) => RobeText.Lines(showNumbers,
+                    RobeText.Up("Infused and Pure Damage", WhiteMantle.DamageBonus),
+                    RobeText.Down("Infused and Pure Cooldowns", WhiteMantle.CooldownFactor)),
             };
             LegendAPI.Outfits.Register(info);
+        }
+    }
+
+    // v2.4.50: the mod's robes describe what they boost the way the game's own robes do: a line per stat,
+    // "- Increases Damage", with " ( +10% )" in the game's teal where it shows numbers (the pause menu; the wardrobe
+    // and the shop ask without). They showed only flavour text in the wardrobe before.
+    internal static class RobeText
+    {
+        internal struct Line { public bool Up; public string Stat, Value; }
+
+        static string Word(string key, string fallback)
+        {
+            try { string s = TextManager.GetUIText(key); if (!string.IsNullOrEmpty(s) && s != key && !s.StartsWith("[")) return s.EndsWith(" ") ? s : s + " "; } catch (Exception) { }
+            return fallback;
+        }
+
+        static string Pct(float factor) { return Mathf.RoundToInt(Mathf.Abs(factor - 1f) * 100f) + "%"; }
+
+        internal static Line Up(string stat, float factor) { return new Line { Up = true, Stat = stat, Value = "+" + Pct(factor) }; }
+        internal static Line Down(string stat, float factor) { return new Line { Up = false, Stat = stat, Value = "-" + Pct(factor) }; }
+        internal static Line UpBy(string stat, string value) { return new Line { Up = true, Stat = stat, Value = value }; }
+
+        internal static string Lines(bool showNumbers, params Line[] lines)
+        {
+            List<string> l = new List<string>();
+            foreach (Line x in lines)
+            {
+                string s = Word(x.Up ? "wardrobeUI-increaseStat" : "wardrobeUI-decreaseStat", x.Up ? "- Increases " : "- Decreases ") + x.Stat;
+                if (showNumbers && !string.IsNullOrEmpty(x.Value)) s += " <color=#009999>( </color><color=#00dddd>" + x.Value + "</color><color=#009999> )</color>";
+                l.Add(s);
+            }
+            return string.Join("\n", l.ToArray());
         }
     }
 }

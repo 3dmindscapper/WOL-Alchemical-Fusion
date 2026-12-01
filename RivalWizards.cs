@@ -178,7 +178,7 @@ namespace WolHybridBosses
             }
             else if (mk.League != null && RivalLoadout.UseOutfit(mk.Bonus, League.OutfitFor(mk.League), out mk.OutfitID, out mk.RobeColor))
                 RivalLoadout.ApplyRobeColor(e, mk.RobeColor); // v1.1.0: a named league rival always wears its own robe
-            else if (Plugin.RivalRobes.Value && RivalLoadout.PickOutfit(mk.Bonus, out mk.OutfitID, out mk.RobeColor))
+            else if (Plugin.RivalRobes.Value && !mk.Adept && !mk.Necro && RivalLoadout.PickOutfit(mk.Bonus, out mk.OutfitID, out mk.RobeColor)) // v2.4.51: the Alchemist rival wears its own robe (RobeArt.Adept)
                 RivalLoadout.ApplyRobeColor(e, mk.RobeColor);
             if (!echo && Plugin.RivalRelics.Value) { mk.RelicID = RivalLoadout.PickRelic(mk.Bonus); if (mk.RelicID != null) mk.RelicIDs = new List<string> { mk.RelicID }; }
             mk.Bonus.Clamp();
@@ -234,9 +234,11 @@ namespace WolHybridBosses
             }
             else mk.Arcana = PickVaried(pool, TierArcanaCount(mk.Tier), mk.Prefix == "Chaos");
             if (echo) mk.Arcana = EchoRival.Arcana(mk, pool, TierArcanaCount(mk.Tier)); // the last run's arcana
+            if (mk.Adept) mk.Arcana = AlchemyPorts.Kit(TierArcanaCount(mk.Tier)); // v2.4.51: the Alchemist rival casts alchemy
+            if (mk.Necro) mk.Arcana = NecroPorts.Kit(TierArcanaCount(mk.Tier) + 1); // v2.4.59: the Necromancer casts necromancy
             if (mk.Grudge != null) Grudges.InfuseKit(e, mk); // v0.9.17: a rematch rival: some of its arcana infused
-            if (!echo) Grudges.DualKit(e, mk); // v0.9.18: Archons sometimes, Hard rivals rarely, cast dual-infused arcana
-            mk.Signature = PickSignature(mk, (mk.Prefix == "Chaos" && ChaosStages.Planned) ? ArcanaCatalog.PoolExact("Chaos") : pool);
+            if (!echo && !mk.Adept && !mk.Necro) Grudges.DualKit(e, mk); // v0.9.18: Archons sometimes, Hard rivals rarely, cast dual-infused arcana
+            mk.Signature = mk.Necro ? NecroPorts.SignatureOf(mk.Arcana) : mk.Adept ? AlchemyPorts.SignatureOf(mk.Arcana) : PickSignature(mk, (mk.Prefix == "Chaos" && ChaosStages.Planned) ? ArcanaCatalog.PoolExact("Chaos") : pool);
             EnemyArcana.Give(e, mk.Arcana, TierCooldown(mk.Tier) * mk.Bonus.Cooldown, TierWindup(mk.Tier));
 
             // Dash arcana: fired from its own dashes, like the player's.
@@ -259,6 +261,8 @@ namespace WolHybridBosses
             RivalLoadout.EquipReal(e, mk.RelicIDs);
             if (mk.Alchemist) WhiteAlchemist.Setup(e); // v1.1.0: white body and aura (after its robe colour)
             else if (mk.Citrinitas) WolHybridBosses.Citrinitas.Setup(e); // v2.3.18: gold and white, adapting
+            else if (mk.Adept) AlchemistRival.Setup(e); // v2.4.51: white and crimson, the philosopher's stone on its back
+            else if (mk.Necro) NecromancerRival.Setup(e); // v2.4.59: violet-black and bone
             else if (mk.Tier == RivalTier.Final && mk.Echo == null) ArchonLook.Setup(e, mk.Prefix); // v1.1.1: a primordial Archon
 
             Plugin.Log.LogInfo("RIVAL " + mk.Prefix + " pool: " + pool.Count + " arcana, basic " + (mk.Basic != null ? mk.Basic.SkillID : "none")
@@ -280,7 +284,9 @@ namespace WolHybridBosses
             foreach (ArcanaDef d in mk.Arcana)
             {
                 bool isSig = mk.Signature != null && mk.Signature.SkillID == d.SkillID;
-                IntroEntry ie = new IntroEntry(IntroUI.SkillIcon(d.SkillID), EchoRival.Named(mk, d) + (isSig ? " (signature)" : ""));
+                IntroEntry ie = d.AlchemyPort != null // v2.4.51: an alchemy port: its own icon and name
+                    ? new IntroEntry(AlchemyPorts.IconOf(d), AlchemyPorts.NameOf(d) + (isSig ? " (signature)" : ""))
+                    : new IntroEntry(IntroUI.SkillIcon(d.SkillID), EchoRival.Named(mk, d) + (isSig ? " (signature)" : ""));
                 if (ie.Icon == null) ie.Tint = el;
                 list.Add(ie);
             }
@@ -406,6 +412,7 @@ namespace WolHybridBosses
         // The Contestant's own spells are elemental too: keep each only for rivals of its element (Chaos keeps all).
         internal static bool SignatureAllowed(RivalMarker mk, string spell)
         {
+            if (mk != null && (mk.Adept || mk.Necro)) return false; // v2.4.51: the Alchemist rival only transmutes (v2.4.59: the Necromancer only raises)
             if (mk == null || mk.Prefix == "Chaos" || mk.Prefix == "Prism") return true; // Prism mixes every element
             if (mk.Prefix == "Radiant") return false;
             string el;
@@ -460,6 +467,8 @@ namespace WolHybridBosses
         public bool Alchemist;           // v1.1.0: the White Alchemist (final champion)
         public bool Philosopher;         // v2.3.0: the Philosopher (the true final boss)
         public bool Citrinitas;          // v2.3.18: Citrinitas, the Yellowing (final champion)
+        public bool Adept;               // v2.4.51: an Alchemist rival (casts the alchemy ports, AlchemyPorts)
+        public bool Necro;               // v2.4.59: the Necromancer (casts NecroPorts)
         public bool NoChest;             // v1.1.0: no chest of its own (tournament rounds; the tournament pays at the end)
         public LeagueRival League;       // v1.1.0: a named league rival
         public RivalBonus Bonus = new RivalBonus();
@@ -543,6 +552,10 @@ namespace WolHybridBosses
 
         static void Postfix(Contestant __instance)
         {
+            // v2.4.49: an ally (the Echo, Frost Familiars) never readies its own Tornado / Fireball / Sword Throw. They
+            // were refused (XAllySpellsPatch) but stayed ready, so its chase asked for one every frame in range and
+            // never got to moving: the standing around.
+            if (XAllies.Friendly(__instance)) { tornado(__instance) = false; sword(__instance) = false; fireball(__instance) = false; return; }
             if (!Rivals.IsRival(__instance)) return;
             RivalMarker mk = __instance.GetComponent<RivalMarker>();
             bool gap = !Rivals.CanCast(__instance);

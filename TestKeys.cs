@@ -25,7 +25,8 @@ namespace WolHybridBosses
     //   Alt+=  Rubedo on / off for this session (the Alchemist's fourth phase, Pure stages)
     //   Alt+P  the Philosopher in the final room (jumps there; from inside a run)
     //   Alt+O  the final champion to just under its next phase (one hit starts it); after the last, 1 HP
-    //   Alt+R  every mod robe unlocked in the wardrobe (this session)
+    //   Alt+R  every mod robe unlocked in the wardrobe (this session); it opens the Alchemy page too
+    //   Alt+M  an Alchemist rival portal beside you (v2.4.51)
     // With the hotkeys on, unlocks aren't saved (Plugin.TestMode; NoTestUnlocksPatch below).
     internal static class TestKeys
     {
@@ -55,6 +56,20 @@ namespace WolHybridBosses
                 else if (Input.GetKeyDown(KeyCode.A)) DropAlchemy(true);  // v2.4.6: every new arcana, as cards around you
                 else if (Input.GetKeyDown(KeyCode.L)) DropAlchemy(false); // v2.4.6: every new relic, around you
                 else if (Input.GetKeyDown(KeyCode.B)) RivalEvent.OpenModeHere(RivalMode.Rebis);        // v2.3.16
+                else if (Input.GetKeyDown(KeyCode.M)) RivalEvent.OpenModeHere(RivalMode.Alchemist);    // v2.4.51: an Alchemist rival portal
+                else if (Input.GetKeyDown(KeyCode.N)) RivalEvent.OpenModeHere(RivalMode.Necromancer);  // v2.4.59: a Necromancer portal
+                else if (Input.GetKeyDown(KeyCode.J)) ChaosStages.ForceHere(StageVariant.Athanor);       // v2.4.81: this stage as the Athanor (test only until its enemies are drawn)
+                else if (Input.GetKeyDown(KeyCode.G)) ChaosStages.ForceHere(StageVariant.Necro);         // v2.4.69: this stage as the Ossuary (test only until its custom art lands)
+                if (Input.GetKeyDown(KeyCode.I)) TestOverlay.Toggle(); // v2.4.95: the test readout
+                // v2.4.92: Shift held with a boss's key: that boss in a random shift
+                if (Input.GetKey(KeyCode.LeftShift) && (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.U) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W))) SchoolShift.ForceTheme = SchoolShift.Themes[UnityEngine.Random.Range(0, SchoolShift.Themes.Length)];
+                else if (Input.GetKeyDown(KeyCode.T) || Input.GetKeyDown(KeyCode.U) || Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.Q) || Input.GetKeyDown(KeyCode.W)) SchoolShift.ForceTheme = null;
+                if (Input.GetKeyDown(KeyCode.T)) { CouncilSpecials.ForceNext = CouncilSpecial.Seraph; CouncilCorruption.JumpToCouncil(); }   // v2.4.91: the Dawn Seraph
+                else if (Input.GetKeyDown(KeyCode.U)) { CouncilSpecials.ForceNext = CouncilSpecial.PrismEye; CouncilCorruption.JumpToCouncil(); } // v2.4.91: the Prism Eye
+                else if (Input.GetKeyDown(KeyCode.E)) { CouncilSpecials.ForceNext = CouncilSpecial.Herald; CouncilCorruption.JumpToCouncil(); } // v2.4.87: this tier's Council as the Herald of Sura (start a run first)
+                else if (Input.GetKeyDown(KeyCode.Q)) { CouncilSpecials.ForceNext = CouncilSpecial.Golem; CouncilCorruption.JumpToCouncil(); } // v2.4.83: this tier's Council as the Philosopher's Golem (start a run first)
+                else if (Input.GetKeyDown(KeyCode.W)) { CouncilSpecials.ForceNext = CouncilSpecial.BoneWyrm; CouncilCorruption.JumpToCouncil(); } // v2.4.77: this tier's Council as the Bone Wyrm Magus (start a run first)
+                else if (Input.GetKeyDown(KeyCode.D)) ArtDump.Run();                                     // v2.4.70: dump this stage's tilesets and enemy sheets (BepInEx/hb_dump)
                 else if (Input.GetKeyDown(KeyCode.S)) { CouncilSpecials.ForceNext = CouncilSpecial.Shade; CouncilCorruption.JumpToCouncil(); }     // v2.3.18: this tier's Council as the Shade
                 else if (Input.GetKeyDown(KeyCode.Y)) { CouncilSpecials.ForceNext = CouncilSpecial.Ouroboros; CouncilCorruption.JumpToCouncil(); } // v2.3.18: this tier's Council as Ouroboros
                 else if (Input.GetKeyDown(KeyCode.K)) CouncilCorruption.JumpToCouncilPlain(); // v2.4.28: this tier's Council fight, plain (start a run first)
@@ -111,7 +126,7 @@ namespace WolHybridBosses
             Player p = Elites.Player0;
             if (p == null) return;
             List<string> ids = new List<string>();
-            if (arcana) { if (Plugin.CustomArcana.Value) foreach (AlchemicalArcanaDef d in AlchemicalArcana.All) ids.Add(d.ID); }
+            if (arcana) { if (Plugin.CustomArcana.Value) foreach (AlchemicalArcanaDef d in ExpansionArcana.Defs) ids.Add(d.ID); } // v2.4.35: the expansion arcana (the Council ones work now)
             else foreach (AlchemyRelicDef d in AlchemyRelics.All) ids.Add(d.ID);
             if (ids.Count == 0) { IntroUI.Show("Nothing to drop", "The mod's arcana are off (config Arcana.CustomArcana)", Color.white, null, 2.5f); return; }
             for (int i = 0; i < ids.Count; i++)

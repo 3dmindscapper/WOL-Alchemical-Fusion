@@ -116,6 +116,7 @@ namespace WolHybridBosses
             if (aura != null) Destroy(aura.gameObject);
             aura = WhiteAura.Attach(owner.transform, owner.spriteRenderer != null ? owner.spriteRenderer.material : null, new Color(1.6f, 1.55f, 1.5f, 0.6f));
             PureStages.MakePure(owner);
+            RobeArt.Dress(owner, RobeArt.PureAlchemist); // v2.4.48: the Pure Alchemist's own robe
             try
             {
                 int max = Mathf.RoundToInt(owner.health.healthStat.CurrentValue);
@@ -179,6 +180,8 @@ namespace WolHybridBosses
             foreach (Transform t in owner.transform) if (t.name == "HB_WhiteAura") Destroy(t.gameObject);
             if (aura != null) Destroy(aura.gameObject);
             aura = WhiteAura.Attach(owner.transform, owner.spriteRenderer != null ? owner.spriteRenderer.material : null, new Color(c.r * 1.5f, c.g * 1.5f, c.b * 1.5f, 0.5f));
+            RobeArt.RobeLook skin = RobeArt.ForPrefix(f); // v2.4.48: it wears that child's own Primordial robe
+            if (skin != null) RobeArt.Dress(owner, skin);
             // Moveset: the previous form's arcana out, two of this element in.
             foreach (ArcanaDef d in formArcana)
             {

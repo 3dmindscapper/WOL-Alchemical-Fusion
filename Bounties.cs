@@ -56,6 +56,7 @@ namespace WolHybridBosses
         internal static void Report(BountyKind k, string detail)
         {
             RunSummary.Count(k); // v1.1.9: the end screen's run summary counts every report
+            if (k == BountyKind.Rival) GrandmasterRobe.Celebrate(); // v2.4.52: a win in the champion's robe
             try
             {
                 if (!Active || Done || !Plugin.BountiesEnabled.Value || !TomiInfusion.InRun) return;
@@ -130,6 +131,7 @@ namespace WolHybridBosses
                 InfusedStages.AnnounceIfNew(); // v2.1.0
                 Rubedo.JustFused = false;
                 Rubedo.AnnounceIfNew(); // v2.2.0
+                TierUnlocks.AnnounceIfNew(); // v2.4.93: new tiers in the run's pick
             }
             if (!inHub && wasInHub)
             {

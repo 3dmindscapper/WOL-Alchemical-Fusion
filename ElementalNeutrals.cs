@@ -77,7 +77,8 @@ namespace WolHybridBosses
             mark.Element = el;
             mark.Prefix = prefix;
             e.element = el;
-            ElementalGiants.RecolorOrTint(e, Infusion.RampKey(el), ElementalGiants.ElementColor(prefix)); // v0.9.9
+            if (!(GiantSkins.IsGiant(e) && GiantSkins.Dress(e, GiantSkins.ThemeOfPrefix(prefix)))) // v2.4.94: a giant drawn in its element
+                ElementalGiants.RecolorOrTint(e, Infusion.RampKey(el), ElementalGiants.ElementColor(prefix)); // v0.9.9
             Cyclops cy = e as Cyclops;
             if (cy != null) TintLaser(cy, Infusion.RampKey(el));
             ConvertExisting(e, el, StageVariant.None);

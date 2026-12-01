@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using HarmonyLib;
@@ -64,6 +64,11 @@ namespace WolHybridBosses
         // the board, the stage, its rival and the tier's Council always agree. (IsChaos above = "is a variant stage".)
         internal static StageVariant VariantOf(int tier, int stage)
         {
+            if (IsOssuary(tier, stage)) return StageVariant.Necro; // v2.4.71: the run's one Ossuary, if it rolled one
+            if (AthanorStage.IsAthanor(tier, stage)) return StageVariant.Athanor; // v2.4.81: the run's one Athanor (a Fire, Frost, Wind or Thunder stage)
+            if (stage >= 0 && stage < RegularStages && RunTiers.KindOf(tier) == RunTiers.Kind.Chaos) return StageVariant.Chaos; // v2.4.86: the Chaos tier, a stage of its own
+            if (stage >= 0 && stage < RegularStages && RunTiers.KindOf(tier) == RunTiers.Kind.Radiance) return StageVariant.Radiant; // v2.4.90
+            if (stage >= 0 && stage < RegularStages && RunTiers.KindOf(tier) == RunTiers.Kind.Prism) return StageVariant.Prism;     // v2.4.90
             if (!IsChaos(tier, stage)) return StageVariant.None;
             unchecked
             {
@@ -71,7 +76,21 @@ namespace WolHybridBosses
                 h = h * 37 + tier * 6151;
                 h = h * 37 + stage * 92821;
                 h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
-                return Variants.Split(((h & 0x7fffffff) % 10000) / 10000f);
+                return Variants.Split(((h & 0x7fffffff) % 10000) / 10000f, true);
+            }
+        }
+
+        // v2.4.71: the Ossuary replaces one stage of a run, at OssuaryChance per run.
+        // v2.4.84 (the user's call): it replaces a whole element: the run's Earth tier, both its stages and its Council
+        // (the Bone Wyrm Magus in a crypt-drawn arena), at OssuaryChance per run.
+        internal static bool IsOssuary(int tier, int stage)
+        {
+            if (!NecroStage.Rolls || tier < 0 || tier > 2 || stage < 0 || stage >= RegularStages) return false;
+            unchecked
+            {
+                int h = FinalRun.Seed ^ 0x51a7c0de;
+                h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+                return RunTiers.KindOf(tier) == RunTiers.Kind.Necromancy; // v2.4.85: a tier of its own in the run's pick (RunTiers)
             }
         }
 
@@ -81,6 +100,7 @@ namespace WolHybridBosses
             for (int s = 0; s < RegularStages; s++)
             {
                 StageVariant v = VariantOf(tier, s);
+                if (v == StageVariant.Necro || v == StageVariant.Athanor) continue; // v2.4.69: no shifted Council for the stages of their own (their own bosses)
                 if (v != StageVariant.None) return v;
             }
             return StageVariant.None;
@@ -137,7 +157,8 @@ namespace WolHybridBosses
         {
             StageVariant next;
             if (Active == null) next = StageVariant.Chaos;
-            else if (activeVariant == StageVariant.Chaos && ArcanosBridge.Present) next = StageVariant.Radiant;
+            else if (activeVariant == StageVariant.Chaos) next = StageVariant.Necro; // v2.4.69
+            else if (activeVariant == StageVariant.Necro && ArcanosBridge.Present) next = StageVariant.Radiant;
             else if (activeVariant == StageVariant.Radiant) next = StageVariant.Prism;
             else if (activeVariant != StageVariant.Infused && activeVariant != StageVariant.Pure) next = StageVariant.Infused; // v2.1.0
             else if (activeVariant == StageVariant.Infused) next = StageVariant.Pure; // v2.2.0
@@ -145,6 +166,14 @@ namespace WolHybridBosses
             Revert();
             if (next == StageVariant.None) { planned = false; Plugin.Log.LogInfo("CHAOS stage: off (test)"); return; }
             planned = true; plannedKey = StageKey(); plannedVariant = next;
+            Apply();
+        }
+
+        // v2.4.69: test key: this stage as the given variant (Alt+G: the Ossuary)
+        internal static void ForceHere(StageVariant v)
+        {
+            Revert();
+            planned = true; plannedKey = StageKey(); plannedVariant = v;
             Apply();
         }
 
@@ -191,6 +220,9 @@ namespace WolHybridBosses
                 {
                     // v1.1.3: NPCs (merchants, Tomi), their wares, chests and portals keep their colours too (ArenaTint.Skip).
                     if (sr == null || ArenaTint.Skip(sr)) continue;
+                    // v2.4.95: the special stages' own props, drawn in place of the host's (shape, place and pivot kept)
+                    Sprite prop = StageProps.For(which, sr);
+                    if (prop != null) { origDecorSprites[sr] = sr.sprite; sr.sprite = prop; sprites++; continue; }
                     // v2.3.4: Infused / Pure stages: decorations onto the stage's ramp too (a light multiply left them
                     // looking uncoloured next to the recoloured floor). Palette-shaded or untwinnable ones keep the tint.
                     if (v.RampKey != null && sr.sprite != null && !RecolorEngine.PaletteSprite(sr))
@@ -203,6 +235,7 @@ namespace WolHybridBosses
                     sprites++;
                 }
 
+            if (!visualOnly) hazards = StageHazards.Begin(which); // v2.4.95
             foreach (Light l in UnityEngine.Object.FindObjectsOfType<Light>())
             {
                 // v1.1.3: lights carried by the player, enemies and NPCs (the player's own glow) keep their colour, so
@@ -231,8 +264,11 @@ namespace WolHybridBosses
                 + armed + " enemies turned " + which + ", " + Mathf.RoundToInt((Time.realtimeSinceStartup - t0) * 1000f) + " ms");
         }
 
+        static StageHazards hazards; // v2.4.95: the stage's hazard, while it's on
+
         internal static void Revert()
         {
+            if (hazards != null) { UnityEngine.Object.Destroy(hazards.gameObject); hazards = null; }
             foreach (KeyValuePair<Renderer, Material[]> kv in origMaterials) if (kv.Key != null) kv.Key.sharedMaterials = kv.Value;
             foreach (KeyValuePair<SpriteRenderer, Color> kv in origSpriteColors) if (kv.Key != null) kv.Key.color = kv.Value;
             foreach (KeyValuePair<SpriteRenderer, Sprite> kv in origDecorSprites) if (kv.Key != null) kv.Key.sprite = kv.Value;
@@ -302,7 +338,8 @@ namespace WolHybridBosses
 
         static Texture2D RecolorTexture(Texture src, ChaosVariant v)
         {
-            string key = src.GetInstanceID() + "|" + v.Name;
+            string schoolShift = (v.Name == "Necro" || v.Name == "Athanor" || v.Name == "Chaos" || v.Name == "Radiant" || v.Name == "Prism") ? SchoolShift.Current : null; // v2.4.92
+            string key = src.GetInstanceID() + "|" + v.Name + "|" + schoolShift;
             Texture2D done;
             if (textureCache.TryGetValue(key, out done) && done != null) return done;
             try
@@ -318,6 +355,40 @@ namespace WolHybridBosses
                 RenderTexture.ReleaseTemporary(rt);
 
                 Color32[] px = t.GetPixels32();
+                // v2.4.71: the Ossuary: its own crypt tiles on every tile cell (painted from the original's shapes); the
+                // rest of the atlas (props) takes the ramp below until our props replace them
+                Color32[] crypt = null; List<OssuaryArt.Cell> cells = null;
+                if (v.Name == "Necro")
+                {
+                    cells = OssuaryArt.CellsFor(src, w, h);
+                    if (cells != null) { crypt = (Color32[])px.Clone(); OssuaryArt.Repaint(crypt, w, h, cells); }
+                }
+                // v2.4.86: the Chaos stage (and the Corrupted Council's room): obsidian, rifts, crystals on every tile cell
+                Color32[] rift = null; List<ChaosArt.Cell> riftCells = null;
+                if (v.Name == "Chaos")
+                {
+                    riftCells = ChaosArt.CellsFor(src, w, h);
+                    if (riftCells != null) { rift = (Color32[])px.Clone(); ChaosArt.Repaint(rift, w, h, riftCells); }
+                }
+                // v2.4.90: the Radiance and Prism stages: their own tiles on every cell
+                Color32[] themed = null; List<int[]> themedCells = null;
+                if (v.Name == "Radiant")
+                {
+                    List<RadiantArt.Cell> rc = RadiantArt.CellsFor(src, w, h);
+                    if (rc != null) { themed = (Color32[])px.Clone(); RadiantArt.Repaint(themed, w, h, rc); themedCells = rc.ConvertAll(c => new[] { c.X, c.Y, c.Role == RadiantArt.Role.None ? 0 : 1 }); }
+                }
+                else if (v.Name == "Prism")
+                {
+                    List<PrismArt.Cell> pc = PrismArt.CellsFor(src, w, h);
+                    if (pc != null) { themed = (Color32[])px.Clone(); PrismArt.Repaint(themed, w, h, pc); themedCells = pc.ConvertAll(c => new[] { c.X, c.Y, c.Role == PrismArt.Role.None ? 0 : 1 }); }
+                }
+                // v2.4.81: the Athanor: its marble and brass on every tile cell
+                Color32[] lab = null; List<AthanorArt.Cell> labCells = null;
+                if (v.Name == "Athanor")
+                {
+                    labCells = AthanorArt.CellsFor(src, w, h);
+                    if (labCells != null) { lab = (Color32[])px.Clone(); AthanorArt.Repaint(lab, w, h, labCells); }
+                }
                 Dictionary<int, Color32> map = new Dictionary<int, Color32>();
                 for (int i = 0; i < px.Length; i++)
                 {
@@ -328,6 +399,35 @@ namespace WolHybridBosses
                     if (!map.TryGetValue(k, out r)) { r = Shift(c, v); map[k] = r; }
                     px[i] = r;
                 }
+                if (crypt != null)
+                {
+                    foreach (OssuaryArt.Cell c in cells)
+                        if (c.Role != OssuaryArt.Role.None)
+                            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int i = (h - 1 - (c.Y + y)) * w + c.X + x; px[i] = crypt[i]; }
+                    Plugin.Log.LogInfo("OSSUARY tiles: " + cells.Count + " cells of " + src.name + " drawn as the crypt");
+                }
+                if (themed != null)
+                {
+                    foreach (int[] c in themedCells)
+                        if (c[2] == 1)
+                            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int i = (h - 1 - (c[1] + y)) * w + c[0] + x; px[i] = themed[i]; }
+                    Plugin.Log.LogInfo(v.Name.ToUpper() + " tiles: " + themedCells.Count + " cells of " + src.name + " drawn");
+                }
+                if (rift != null)
+                {
+                    foreach (ChaosArt.Cell c in riftCells)
+                        if (c.Role != ChaosArt.Role.None)
+                            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int i = (h - 1 - (c.Y + y)) * w + c.X + x; px[i] = rift[i]; }
+                    Plugin.Log.LogInfo("CHAOS tiles: " + riftCells.Count + " cells of " + src.name + " drawn as obsidian and rifts");
+                }
+                if (lab != null)
+                {
+                    foreach (AthanorArt.Cell c in labCells)
+                        if (c.Role != AthanorArt.Role.None)
+                            for (int y = 0; y < 16; y++) for (int x = 0; x < 16; x++) { int i = (h - 1 - (c.Y + y)) * w + c.X + x; px[i] = lab[i]; }
+                    Plugin.Log.LogInfo("ATHANOR tiles: " + labCells.Count + " cells of " + src.name + " drawn as marble and brass");
+                }
+                if (schoolShift != null) { SchoolShift.ShiftPixels(px, schoolShift); Plugin.Log.LogInfo("STAGE shifted: " + v.Name + " in " + schoolShift); } // v2.4.92: a shifted school stage
                 t.SetPixels32(px);
                 t.filterMode = src.filterMode;
                 t.wrapMode = src.wrapMode;
@@ -379,6 +479,8 @@ namespace WolHybridBosses
         {
             if (e == null || e.GetComponent<ChaosArmed>() != null) return false;
             if (e is MiniBoss) { ChaosGiants.Apply(e); return true; }
+            if (CurrentVariant() == StageVariant.Necro) return NecroStage.Arm(e); // v2.4.69: the Ossuary's dead
+            if (CurrentVariant() == StageVariant.Athanor) return AthanorStage.Arm(e); // v2.4.81: the Work's servants
             return ArmRegular(e);
         }
 
@@ -399,6 +501,24 @@ namespace WolHybridBosses
 
         internal static bool ArmRegular(Enemy e)
         {
+            if (CurrentVariant() == StageVariant.Necro) return NecroStage.Arm(e); // v2.4.69
+            if (CurrentVariant() == StageVariant.Athanor) return AthanorStage.Arm(e); // v2.4.81
+            // v2.4.86: the Chaos tier's cast drawn by us (the beasts too: they take the look, no arcana)
+            StageVariant cvNow = CurrentVariant();
+            if ((cvNow == StageVariant.Chaos || cvNow == StageVariant.Radiant || cvNow == StageVariant.Prism) && !IsChaosType(e) && e.GetComponent<ChaosArmed>() == null && !(e is MiniBoss) && !Rivals.IsRival(e) && !(e is Boss) && e.GetComponent<BossEventEnemy>() == null)
+            {
+                Action<DrawnSkin> look = cvNow == StageVariant.Chaos ? DrawnSkin.ChaosDesign(e.gameObject) : DrawnSkin.ThemedDesign(e.gameObject, cvNow == StageVariant.Radiant ? "Radiance" : "Prism");
+                if (look == null)
+                {
+                    // v2.4.95: the beasts without a design of their own (blobs, Cyclops, the large ghoul) on the stage's theme
+                    if (!GiantSkins.Dress(e, GiantSkins.ThemeOfVariant(cvNow))) return false;
+                    e.gameObject.AddComponent<ChaosArmed>(); VariantMark.Set(e, cvNow); return true;
+                }
+                e.gameObject.AddComponent<ChaosArmed>();
+                VariantMark.Set(e, cvNow);
+                look(e.gameObject.AddComponent<DrawnSkin>());
+                return true;
+            }
             if (!IsChaosType(e) || e.fsm == null || e.GetComponent<ChaosArmed>() != null) return false;
             // 0.5.14: every humanoid with elemental versions turns Chaos (the 50% roll left half the stage's elemental
             // knights / lancers as they were). Their own attacks become Chaos via ChaosStageAttackPatch.
@@ -407,7 +527,10 @@ namespace WolHybridBosses
             StageVariant v = ChaosStages.ActiveVariant != StageVariant.None ? ChaosStages.ActiveVariant : ChaosStages.PlannedVariant;
             if (v == StageVariant.None) v = StageVariant.Chaos;
             VariantMark.Set(e, v);
-            if (v == StageVariant.Chaos)
+            Action<DrawnSkin> drawn = v == StageVariant.Chaos ? DrawnSkin.ChaosDesign(e.gameObject) : v == StageVariant.Radiant ? DrawnSkin.ThemedDesign(e.gameObject, "Radiance") : v == StageVariant.Prism ? DrawnSkin.ThemedDesign(e.gameObject, "Prism") : null; // v2.4.86: the Chaos cast drawn by us (v2.4.90: Radiance, Prism)
+            if (drawn != null) drawn(e.gameObject.AddComponent<DrawnSkin>());
+            else if ((v == StageVariant.Chaos || v == StageVariant.Radiant || v == StageVariant.Prism) && GiantSkins.Dress(e, GiantSkins.ThemeOfVariant(v))) drawn = d => { }; // v2.4.95: Lancers, Coffin Knights, Cyclops on the stage's theme
+            else if (v == StageVariant.Chaos)
             {
                 if (ChaosGiants.EngineLook(e)) { ElementalGiants.RecolorOrTint(e, "Chaos", ChaosRun.Color); ElementalNeutrals.TintLaser(e as Cyclops, "Chaos"); } // v1.1.4: body and beam
                 else
@@ -417,13 +540,14 @@ namespace WolHybridBosses
                     else ElementalGiants.RecolorOrTint(e, "Chaos", ChaosRun.Color); // was a flat tint
                 }
             }
-            else Variants.TintBody(e, v);
+            else if (drawn == null) Variants.TintBody(e, v);
             List<ArcanaDef> pool = Variants.CastPool(v);
             if (pool.Count > 0) EnemyArcana.Give(e, Rivals.PickVaried(pool, 1, false), 1.6f); // slower than a giant's
             return true;
         }
 
         internal static List<ArcanaDef> Pool() { return Variants.CastPool(StageVariant.Chaos); }
+        internal static StageVariant CurrentVariant() { return ChaosStages.ActiveVariant != StageVariant.None ? ChaosStages.ActiveVariant : ChaosStages.PlannedVariant; }
     }
 
     // Chaos giants: Chaos element, the giant's own purple palette row (found by reading its palette texture), or a
@@ -437,6 +561,8 @@ namespace WolHybridBosses
             // v0.6.0: a Radiant / Prism giant on those stages (tint / cycling hues, 2 arcana of that element).
             StageVariant v = ChaosStages.ActiveVariant != StageVariant.None ? ChaosStages.ActiveVariant : ChaosStages.PlannedVariant;
             if (v == StageVariant.None) v = StageVariant.Chaos;
+            if (v == StageVariant.Necro) { NecroStage.ArmGiant(e); return; } // v2.4.69: a Revenant Colossus
+            if (v == StageVariant.Athanor) { AthanorStage.ArmGiant(e); return; } // v2.4.81
             VariantInfo vi = Variants.Info(v);
             VariantMark.Set(e, v);
             // v0.6.1: only Chaos changes the body's element. Arcanos' Radiant / Prism element values are huge numbers
@@ -445,13 +571,28 @@ namespace WolHybridBosses
             if (v == StageVariant.Infused) e.element = InfusedStages.Current.ElA; // v2.1.0
 
             int idx = -1;
+            // v2.4.87: the Chaos tier's giants drawn by us: the Super Knight is the Void Colossus, the others wear the cast
+            bool drawnGiant = false;
             if (v == StageVariant.Chaos)
+            {
+                bool knight = false;
+                foreach (SpriteRenderer sr in e.GetComponentsInChildren<SpriteRenderer>(true)) if (sr != null && sr.sprite != null && sr.sprite.texture != null && sr.sprite.texture.name == "Knight") { knight = true; break; }
+                Action<DrawnSkin> look = knight ? DrawnSkin.WearVoidColossus : DrawnSkin.ChaosDesign(e.gameObject);
+                if (look != null) { DrawnSkin d = e.gameObject.AddComponent<DrawnSkin>(); look(d); if (!d.Outline.HasValue) d.Outline = new Color(0.75f, 0.45f, 1f, 1f); drawnGiant = true; }
+            }
+            if ((v == StageVariant.Radiant || v == StageVariant.Prism) && !drawnGiant)
+            {
+                Action<DrawnSkin> look = DrawnSkin.ThemedDesign(e.gameObject, v == StageVariant.Radiant ? "Radiance" : "Prism"); // v2.4.91: their giants, the cast grown
+                if (look != null) { DrawnSkin d = e.gameObject.AddComponent<DrawnSkin>(); look(d); d.Outline = v == StageVariant.Radiant ? new Color(1f, 0.86f, 0.45f, 1f) : new Color(0.85f, 0.9f, 1f, 1f); drawnGiant = true; }
+            }
+            if (v == StageVariant.Chaos && !drawnGiant && GiantSkins.Dress(e, "Chaos")) drawnGiant = true; // v2.4.94: other sheets on the Chaos theme
+            if (v == StageVariant.Chaos && !drawnGiant)
             {
                 idx = EngineLook(e) ? -1 : Plugin.ChaosGiantPalette.Value >= 0 ? Plugin.ChaosGiantPalette.Value : PurpleRow(e);
                 if (idx >= 0) ElementalGiants.SetPaletteIndexAll(e, idx);
                 else { ElementalGiants.RecolorOrTint(e, "Chaos", ChaosRun.Color); ElementalNeutrals.TintLaser(e as Cyclops, "Chaos"); idx = -1; } // v0.9.9: recolour engine first; v1.1.4: the Cyclops beam too
             }
-            else Variants.TintBody(e, v);
+            else if (!drawnGiant && !GiantSkins.Dress(e, GiantSkins.ThemeOfVariant(v))) Variants.TintBody(e, v); // v2.4.91 / v2.4.94: drawn on the stage's theme, else tinted
 
             int arcana = 0;
             List<ArcanaDef> pool = Variants.CastPool(v);
@@ -583,7 +724,7 @@ namespace WolHybridBosses
     {
         static void Postfix(Enemy __instance)
         {
-            if (!ChaosStages.Planned || !ChaosEnemies.IsChaosType(__instance)) return;
+            if (!ChaosStages.Planned || !(ChaosEnemies.IsChaosType(__instance) || NecroStage.OnStage || AthanorStage.OnStage || ChaosStages.PlannedVariant == StageVariant.Chaos || ChaosStages.PlannedVariant == StageVariant.Radiant || ChaosStages.PlannedVariant == StageVariant.Prism)) return; // v2.4.69: on the Ossuary, every kind of enemy
             try { __instance.StartCoroutine(NextFrame(__instance)); } catch (Exception) { }
         }
 
@@ -601,6 +742,10 @@ namespace WolHybridBosses
         static void Postfix(ref string __result)
         {
             if (!ChaosStages.Planned || string.IsNullOrEmpty(__result)) return;
+            string sh = SchoolShift.Current; string adj = sh != null ? SchoolShift.Adjective(sh) + " " : ""; // v2.4.92: a shifted school stage says so
+            if (ChaosStages.PlannedVariant == StageVariant.Necro) { __result = "The " + adj + "Ossuary"; return; } // v2.4.71: a stage of its own
+            if (ChaosStages.PlannedVariant == StageVariant.Athanor) { __result = "The " + adj + "Athanor"; return; } // v2.4.81
+            if (sh != null && (ChaosStages.PlannedVariant == StageVariant.Chaos || ChaosStages.PlannedVariant == StageVariant.Radiant || ChaosStages.PlannedVariant == StageVariant.Prism)) { __result = adj + ChaosStages.PlannedInfo.StageTitle + " " + __result; return; }
             string title = ChaosStages.PlannedInfo.StageTitle + " ";
             if (!__result.StartsWith(title)) __result = title + __result;
         }
@@ -706,6 +851,7 @@ namespace WolHybridBosses
                     // v0.6.0: the variant's square colour and icon (Chaos symbol; Arcanos' Radiant / Prism icons).
                     VariantInfo vi = Variants.Info(sv);
                     Sprite icon = sv == StageVariant.Chaos ? chaosIcon : (ArcanosBridge.Icon(sv) ?? chaosIcon);
+                    if (sv == StageVariant.Necro || sv == StageVariant.Athanor) icon = BossPortraits.SquareIcon(sv) ?? chaosIcon; // v2.4.84: necromancy's skull / alchemy's sigil
                     foreach (Image img in s.GetComponentsInChildren<Image>(true))
                     {
                         if (skip.Contains(img)) continue;
@@ -727,6 +873,22 @@ namespace WolHybridBosses
                     foreach (RectTransform circle in bosses)
                     {
                         if (circle == null || circle == finalCircle || circle == startCircle) continue;
+                        // v2.4.84: a replaced element's Council is its boss: the Bone Wyrm Magus / the Philosopher's Golem
+                        // v2.4.89: each a medallion the size of the board's own portrait (a disc in its colours, its bust, clipped round)
+                        int bossKind = BoneWyrmFight.TierHasOssuary(t) ? 1 : GolemFight.TierHasAthanor(t) ? 2 : HeraldFight.TierIsChaos(t) ? 3 : SeraphFight.TierIsRadiance(t) ? 4 : PrismEyeFight.TierIsPrism(t) ? 5 : 0;
+                        if (bossKind != 0)
+                        {
+                            foreach (Image img in circle.GetComponentsInChildren<Image>(true))
+                                if (!skip.Contains(img) && img.name.Contains("Portrait"))
+                                {
+                                    CouncilSpecial bk = bossKind == 1 ? CouncilSpecial.BoneWyrm : bossKind == 2 ? CouncilSpecial.Golem : bossKind == 3 ? CouncilSpecial.Herald : bossKind == 4 ? CouncilSpecial.Seraph : CouncilSpecial.PrismEye;
+                                    Sprite face = BossPortraits.Boss(bk, SchoolShift.For(t), img.sprite, true); // v2.4.92: in its tier's shift
+                                    if (face != null) marks.Add(img, Color.white, face);
+                                }
+                            plan.Add(circle.name + "=" + (BoneWyrmFight.TierHasOssuary(t) ? "BoneWyrm" : GolemFight.TierHasAthanor(t) ? "Golem" : "Herald"));
+                            t++;
+                            continue;
+                        }
                         StageVariant cv = CouncilCorruption.CouncilVariant(t);
                         ElementType? infusedEl = cv == StageVariant.None ? CouncilCorruption.CouncilInfusion(t, circle.name) : null; // v0.8.0
                         bool corrupted = cv != StageVariant.None || infusedEl.HasValue;
@@ -744,8 +906,15 @@ namespace WolHybridBosses
                         // v1.1.1: the portrait recoloured onto the element's / variant's ramp (as the member's body is in the
                         // fight), instead of a 60% colour blend that greyed it out; the blend stays as the fallback (Prism).
                         string ramp = infusedEl.HasValue ? ElementRamps.ForElement(infusedEl.Value) : ElementRamps.ForVariant(cv);
+                        // v2.4.89: the shifted Master's own medallion (drawn in its shift); the ramp twin stays the fallback
+                        string member = null;
+                        foreach (string id in CouncilSpecials.Members) if (circle.name.StartsWith(id) || circle.name.Contains(id)) { member = id; break; }
+                        if (member == null) foreach (string id in CouncilSpecials.Members) if (circle.name.Contains(id.Replace("Boss", ""))) { member = id; break; }
+                        string shiftTheme = infusedEl.HasValue ? ShiftedCouncilArt.ThemeOf(infusedEl.Value) : ShiftedCouncilArt.ThemeOf(cv);
                         foreach (Image img in portraits)
                         {
+                            Sprite shifted = member != null && shiftTheme != null && img.name.Contains("Portrait") ? BossPortraits.Shifted(img.sprite, member, shiftTheme) : null;
+                            if (shifted != null) { marks.Add(img, Color.white, shifted); continue; }
                             Sprite twin = ramp != null && img.sprite != null ? RecolorEngine.Twin(img.sprite, ramp) : null;
                             if (twin != null) marks.Add(img, img.color, twin);
                             else marks.Add(img, Color.Lerp(img.color, markColor, 0.6f), null);

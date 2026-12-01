@@ -287,6 +287,8 @@ namespace WolHybridBosses
 
         internal static void Clear()
         {
+            AurumInfusion.Clear(); // v2.4.53: gilding is for one run
+            NecroInfusion.Clear(); // v2.4.60: rot too
             if (infused.Count == 0 && pending.Count == 0 && second.Count == 0 && plain.Count == 0) return;
             infused.Clear(); pending.Clear(); done.Clear(); second.Clear(); dualPick.Clear(); dualCount.Clear(); plain.Clear();
             Albedo.ClearRun();
@@ -1326,6 +1328,24 @@ namespace WolHybridBosses
                 return;
             }
             if (cur == keep) { keep = sacrifice = null; Say("Cancelled. Pick the arcana to keep again."); return; }
+            if (sacrifice != cur && Necro.IsMember(cur.skillID)) // v2.4.60: a necromancy arcana rots the kept one
+            {
+                if (AurumInfusion.IsAlchemy(keep)) { Say(IntroUI.SkillName(keep.skillID) + " is an Alchemy or necromancy arcana already. Rot another arcana."); return; }
+                if (NecroInfusion.Has(keep.skillID)) { Say(IntroUI.SkillName(keep.skillID) + " is already rotted this run."); return; }
+                if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { Say("Your equipped " + (cur.isBasic ? "basic" : "dash") + " can't be sacrificed."); return; }
+                sacrifice = cur;
+                Say("Press [I] again to rot " + IntroUI.SkillName(keep.skillID) + " for " + TotalCost(p, cur) + " gold: its hits will leave Doom, and what it kills will rise.");
+                return;
+            }
+            if (sacrifice != cur && AurumInfusion.IsAlchemy(cur)) // v2.4.53: an Alchemy arcana gilds the kept one instead of giving an element
+            {
+                if (AurumInfusion.IsAlchemy(keep)) { Say(IntroUI.SkillName(keep.skillID) + " is an Alchemy arcana already. Gild another arcana."); return; }
+                if (AurumInfusion.Has(keep.skillID)) { Say(IntroUI.SkillName(keep.skillID) + " is already gilded this run."); return; }
+                if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { Say("Your equipped " + (cur.isBasic ? "basic" : "dash") + " can't be sacrificed."); return; }
+                sacrifice = cur;
+                Say("Press [I] again to gild " + IntroUI.SkillName(keep.skillID) + " for " + TotalCost(p, cur) + " gold: its hits will turn enemies silver, then gold.");
+                return;
+            }
             if (sacrifice != cur)
             {
                 ElementType giveEl = GiveOf(p, cur), keepSecond;
@@ -1370,8 +1390,36 @@ namespace WolHybridBosses
             if (AlchemyRelics.Retort) try { Player.goldWallet.Deposit(Mathf.RoundToInt(total * 0.4f)); } catch (Exception) { }
             if (AlchemyRelics.SaltOfSaturn && p != null && p.health != null)
                 try { p.health.CurrentHealthValue = Mathf.Max(1, p.health.CurrentHealthValue - Mathf.Max(1, Mathf.RoundToInt(p.health.healthStat.CurrentValue * 0.08f))); } catch (Exception) { }
-            ElementType give = GiveOf(p, sacrifice);
             string keepId = keep.skillID, sacId = sacrifice.skillID;
+            if (Necro.IsMember(sacId)) // v2.4.60: rotted (Doom), whatever its element
+            {
+                if (fromShelf != null) Consume(fromShelf); else try { p.RemoveSkill(sacId); } catch (Exception ex) { Plugin.Log.LogWarning("INFUSION could not remove " + sacId + ": " + ex.Message); }
+                NecroInfusion.Rot(keepId);
+                try { p.AnnounceSkillChanged(keep); } catch (Exception) { }
+                keep = sacrifice = null;
+                Refresh(p);
+                Say("Rotted " + IntroUI.SkillName(keepId) + "! Its hits leave Doom: what it kills rises as a Revenant.  (" + IntroUI.SkillName(sacId) + (fromShelf != null ? " was taken from the shelf)" : " was consumed)"));
+                Bounties.Report(BountyKind.Infuse, null);
+                RunSummary.Infused(keepId, "rotted");
+                Tomix.SayMixed();
+                Plugin.Log.LogInfo("INFUSION " + keepId + " rotted by " + sacId + " for " + total + " gold");
+                return;
+            }
+            if (AurumInfusion.IsAlchemy(sacrifice)) // v2.4.53: gilded (Aurification), whatever its element
+            {
+                if (fromShelf != null) Consume(fromShelf); else try { p.RemoveSkill(sacId); } catch (Exception ex) { Plugin.Log.LogWarning("INFUSION could not remove " + sacId + ": " + ex.Message); }
+                AurumInfusion.Gild(keepId);
+                try { p.AnnounceSkillChanged(keep); } catch (Exception) { }
+                keep = sacrifice = null;
+                Refresh(p);
+                Say("Gilded " + IntroUI.SkillName(keepId) + "! Its hits turn enemies silver, then gold; a frozen gold enemy shatters.  (" + IntroUI.SkillName(sacId) + (fromShelf != null ? " was taken from the shelf)" : " was consumed)"));
+                Bounties.Report(BountyKind.Infuse, null);
+                RunSummary.Infused(keepId, "gilded");
+                Tomix.SayMixed();
+                Plugin.Log.LogInfo("INFUSION " + keepId + " gilded by " + sacId + " for " + total + " gold");
+                return;
+            }
+            ElementType give = GiveOf(p, sacrifice);
             bool dual = Dual(keep);
             if (fromShelf != null) Consume(fromShelf);
             else
@@ -1458,6 +1506,12 @@ namespace WolHybridBosses
                     line = "<color=#ffd27a>Infusing · step 2 of 3</color>  Keeping " + IntroUI.SkillName(keep.skillID) + (Dual(keep) ? " (dual infusion)" : "")
                         + "  ·  now pick the arcana to SACRIFICE and press [I]"
                         + "\nAnother of yours, or a card on the merchant's shelf (in its element's page): its element goes into " + IntroUI.SkillName(keep.skillID) + "  ·  [I] on the kept one again cancels";
+                else if (Necro.IsMember(sacrifice.skillID))
+                    line = "<color=#9fe0b0>Rotting \u00b7 step 3 of 3</color>  " + IntroUI.SkillName(keep.skillID) + " is rotted by " + IntroUI.SkillName(sacrifice.skillID)
+                        + "  \u00b7  press [I] again (" + TotalCost(p, sacrifice) + " gold)\nIts hits leave Doom this run  \u00b7  a Doomed enemy it kills rises as a Revenant";
+                else if (AurumInfusion.IsAlchemy(sacrifice))
+                    line = "<color=#ffd27a>Gilding · step 3 of 3</color>  " + IntroUI.SkillName(keep.skillID) + " is gilded by " + IntroUI.SkillName(sacrifice.skillID)
+                        + "  ·  press [I] again (" + TotalCost(p, sacrifice) + " gold)\nIts hits turn enemies silver, then gold, this run  ·  a frozen gold enemy shatters for double damage";
                 else if (Infusion.IsPure(keep.skillID))
                     line = "<color=#ffd27a>Attuning · step 3 of 3</color>  Pure " + IntroUI.SkillName(keep.skillID) + " absorbs " + Infusion.Name(GiveOf(p, sacrifice)) + " from " + IntroUI.SkillName(sacrifice.skillID)
                         + "  ·  press [I] again to attune (" + TotalCost(p, sacrifice) + " gold)\n+" + Mathf.RoundToInt(Albedo.AttunementBonus * 100f) + "% whenever it strikes with that element this run  ·  " + IntroUI.SkillName(sacrifice.skillID) + " is used up";
@@ -1479,10 +1533,13 @@ namespace WolHybridBosses
                     else if (cur == keep) what = "the kept arcana  ·  [I] cancels";
                     else if (sacrifice == null || cur != sacrifice)
                     {
+                        if (Necro.IsMember(cur.skillID)) what = AurumInfusion.IsAlchemy(keep) ? "a necromancy arcana can't rot an Alchemy one" : "[I] to sacrifice it: " + IntroUI.SkillName(keep.skillID) + " becomes rotted (Doom, rising dead)";
+                        else if (AurumInfusion.IsAlchemy(cur)) what = AurumInfusion.IsAlchemy(keep) ? "an Alchemy arcana can't gild another" : "[I] to sacrifice it: " + IntroUI.SkillName(keep.skillID) + " becomes gilded (silver, then gold)";
                         ElementType give = GiveOf(p, cur), k2;
                         bool same = Infusion.Name(give) == Infusion.Name(Infusion.CurrentElement(keep)) || (Infusion.TryGetSecond(keep.skillID, out k2) && Infusion.Name(give) == Infusion.Name(k2));
                         if (Infusion.IsPure(keep.skillID)) same = false; // a Pure arcana absorbs any element
-                        if (same) { what = "same element as " + IntroUI.SkillName(keep.skillID) + ": can't give it anything"; bad = true; }
+                        if (what != null) { }
+                        else if (same) { what = "same element as " + IntroUI.SkillName(keep.skillID) + ": can't give it anything"; bad = true; }
                         else if ((cur.isBasic || cur.isDash) && Equipped(p, cur)) { what = "your equipped " + (cur.isBasic ? "basic" : "dash") + ": can't be sacrificed"; bad = true; }
                         else if (Infusion.IsPure(keep.skillID)) what = "[I] to sacrifice it: Pure " + IntroUI.SkillName(keep.skillID) + " absorbs " + Infusion.Name(give);
                         else what = "[I] to sacrifice it: " + IntroUI.SkillName(keep.skillID) + " becomes " + Infusion.Name(give);

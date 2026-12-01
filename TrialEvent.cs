@@ -192,6 +192,7 @@ namespace WolHybridBosses
             if (finished) return;
             finished = true;
             Infusion.ForcedElement = null;
+            if (cleared) ExpansionProgress.Count("trials.cleared"); // v2.4.35
             string name = Infusion.Name(element);
             if (!cleared) { Plugin.Log.LogInfo("TRIAL of " + name + " left early"); return; }
             Plugin.Log.LogInfo("TRIAL of " + name + " cleared");

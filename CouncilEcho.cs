@@ -568,6 +568,7 @@ namespace WolHybridBosses
         // player attacks or runs inside itself.
         static bool building;
         internal static void Prewarm() { Template(); }
+        internal static AttackInfo PlayerTemplate() { return Template(); } // v2.4.43: allied casters' attacks become yours
         static AttackInfo Template()
         {
             if (template != null || building) return template;
@@ -916,10 +917,12 @@ namespace WolHybridBosses
         static bool logged;
         static void Prefix(GravityEffector __instance)
         {
-            if (__instance == null || !CouncilEcho.AnyActive) return;
+            if (__instance == null) return;
+            bool mine = __instance.GetComponentInParent<PlayerVortex>() != null; // v2.4.35: your Fire Cyclone
+            if (!mine && !CouncilEcho.AnyActive) return;
             try
             {
-                if (!CouncilEcho.FriendlyOf<AirBoss>() || CouncilEcho.RealBoss<AirBoss>(null)) return;
+                if (!mine && (!CouncilEcho.FriendlyOf<AirBoss>() || CouncilEcho.RealBoss<AirBoss>(null))) return;
                 List<Rigidbody2D> list = Traverse.Create(__instance).Field("rbList").GetValue() as List<Rigidbody2D>;
                 if (list == null) return;
                 int n = list.RemoveAll(rb => rb != null && rb.GetComponentInParent<Player>() != null);

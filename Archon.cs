@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
@@ -45,6 +45,7 @@ namespace WolHybridBosses
             if (key != null) try { RecolorEngine.RecolorBody(e, key, false); } catch (Exception ex) { Plugin.Log.LogWarning("ARCHON recolour failed: " + ex.Message); }
             Color c = ElementalGiants.ElementColor(prefix);
             WhiteAura.Attach(e.transform, e.spriteRenderer != null ? e.spriteRenderer.material : null, new Color(c.r * 1.5f, c.g * 1.5f, c.b * 1.5f, 0.5f));
+            RobeArt.Dress(e, RobeArt.ForPrefix(prefix)); // v2.4.48: its own Primordial robe
             Plugin.Log.LogInfo("ARCHON look: " + prefix + " (" + (key ?? "own look") + "), aura");
         }
     }
@@ -192,6 +193,8 @@ namespace WolHybridBosses
             else if (alchemist)
             {
                 last = AlchemistLast;
+                // v2.4.51: the first win: its notes, the Alchemy page.
+                if (AlchemyElement.JustOpened) { AlchemyElement.JustOpened = false; last = new List<string>(AlchemistLast) { "Take my notes, wizard. Alchemy is yours to read now... and others will come to read it too." }.ToArray(); }
                 // v2.1.0: its true form beaten for the first time: it frees the elements.
                 if (InfusedStages.JustUnlocked) { last = new List<string>(AlchemistLast) { "...and now the elements are free to roam, and merge, as they wish." }.ToArray(); }
                 // v2.2.0: its fourth phase beaten for the first time: the Work is complete.
@@ -206,6 +209,15 @@ namespace WolHybridBosses
             else if (!Endings.TryGetValue(prefix ?? "", out ending)) ending = "The Element Returns";
             IntroUI.Show("Ending: " + ending, citrinitas ? "The dawn has passed through you  ·  the red is next" : alchemist ? "The essence of every element lives on in you" : "Sura's throne stays empty  ·  " + title + " has returned to its element", colour, null, 6f);
             Plugin.Log.LogInfo("FINAL epilogue: " + ending);
+            // v2.4.52: the first win over the Alchemist reveals the Alchemy arcana (hidden until now)
+            if (alchemist && AlchemyElement.Revealed != null)
+            {
+                List<string> names = AlchemyElement.Revealed;
+                AlchemyElement.Revealed = null;
+                yield return new WaitForSeconds(6.3f);
+                IntroUI.Show("Alchemy revealed", (names.Count > 0 ? "Unlocked now: " + string.Join(", ", names.ToArray()) + "  ·  " : "") + "a new page in Tomi's book  ·  the statue's page shows how to unlock the rest", AlchemistRival.Colour, null, 6f);
+                Plugin.Log.LogInfo("ALCHEMY revealed (" + names.Count + " unlocked now)");
+            }
         }
     }
 }

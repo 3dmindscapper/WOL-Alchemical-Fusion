@@ -11,7 +11,7 @@ namespace WolHybridBosses
     // hidden and frozen the moment it exists (as Sura is for the final champions), our fight runs, and when it's won
     // the member is put into its Dead state, so the room's own Update plays the outro, the chest and the exit.
     // The member's dialogue is skipped (playBossDialog off): the fight has its own cards and lines.
-    internal enum CouncilSpecial { None, Shade, Ouroboros }
+    internal enum CouncilSpecial { None, Shade, Ouroboros, BoneWyrm, Golem, Herald, Seraph, PrismEye } // v2.4.91: Radiance's and Prism's // v2.4.87: the Chaos tier's boss // v2.4.83: the Athanor's boss // v2.4.77: the Ossuary's boss
 
     internal static class CouncilSpecials
     {
@@ -32,6 +32,11 @@ namespace WolHybridBosses
         {
             if (ForceNext != CouncilSpecial.None) { CouncilSpecial f = ForceNext; ForceNext = CouncilSpecial.None; return f; }
             if (Level.isBossRushMode) return GameModes.AlchemicalRush ? GameModes.RushCouncil() : CouncilSpecial.None; // v2.4.1
+            if (BoneWyrmFight.TierHasOssuary(tier)) return CouncilSpecial.BoneWyrm; // v2.4.77: a tier that had the Ossuary ends with its boss
+            if (GolemFight.TierHasAthanor(tier)) return CouncilSpecial.Golem;       // v2.4.83: and the Athanor with its own
+            if (HeraldFight.TierIsChaos(tier)) return CouncilSpecial.Herald;        // v2.4.87: and the Chaos tier with the Herald of Sura
+            if (SeraphFight.TierIsRadiance(tier)) return CouncilSpecial.Seraph;     // v2.4.91
+            if (PrismEyeFight.TierIsPrism(tier)) return CouncilSpecial.PrismEye;    // v2.4.91
             if (CouncilCorruption.CouncilVariant(tier) != StageVariant.None) return CouncilSpecial.None;
             float hard = GameModes.HardScale; // v2.4.1: Hard Work
             if (tier == 2 && InfusedStages.Unlocked && (PactModifiers.OuroborosBound || UnityEngine.Random.value < Plugin.OuroborosChance.Value * hard)) return CouncilSpecial.Ouroboros; // v2.4.3: Pact, Ouroboros Bound
@@ -117,11 +122,28 @@ namespace WolHybridBosses
         IEnumerator Run()
         {
             yield return new WaitForSeconds(0.4f);
+            StageVariant arena = Kind == CouncilSpecial.BoneWyrm ? StageVariant.Necro : Kind == CouncilSpecial.Golem ? StageVariant.Athanor : Kind == CouncilSpecial.Herald ? StageVariant.Chaos : Kind == CouncilSpecial.Seraph ? StageVariant.Radiant : Kind == CouncilSpecial.PrismEye ? StageVariant.Prism : StageVariant.None;
+            if (arena != StageVariant.None) StartCoroutine(DrawArena(arena)); // v2.4.84: the arena drawn as the boss's stage
             bool won = false;
+            // v2.4.92: our bosses speak in the game's dialog box first, as the Masters do (their shift remarked on)
+            string shift = SchoolShift.For(Tier);
+            if (BossLines.Speaks(Kind))
+            {
+                BossDialog.Active = true;
+                yield return StartCoroutine(BossDialog.Play(Room, ShiftedTitle(Kind, shift), BossPortraits.Boss(Kind, shift, null, false), BossLines.Intro(Kind, shift)));
+            }
             if (Kind == CouncilSpecial.Shade) yield return StartCoroutine(ShadeFight.Run(this, ok => won = ok));
+            else if (Kind == CouncilSpecial.BoneWyrm) yield return StartCoroutine(BoneWyrmFight.Run(this, ok => won = ok)); // v2.4.77
+            else if (Kind == CouncilSpecial.Golem) yield return StartCoroutine(GolemFight.Run(this, ok => won = ok));       // v2.4.83
+            else if (Kind == CouncilSpecial.Herald) yield return StartCoroutine(HeraldFight.Run(this, ok => won = ok));     // v2.4.87
+            else if (Kind == CouncilSpecial.Seraph) yield return StartCoroutine(SeraphFight.Run(this, ok => won = ok));     // v2.4.91
+            else if (Kind == CouncilSpecial.PrismEye) yield return StartCoroutine(PrismEyeFight.Run(this, ok => won = ok)); // v2.4.91
             else yield return StartCoroutine(OuroborosFight.Run(this, ok => won = ok));
-            if (!won) yield break; // the player fell: the room handles that
+            if (!won) { BossDialog.Active = false; yield break; } // the player fell: the room handles that
+            if (BossLines.Speaks(Kind)) { yield return new WaitForSeconds(0.8f); yield return StartCoroutine(BossDialog.Play(Room, ShiftedTitle(Kind, shift), BossPortraits.Boss(Kind, shift, null, false), BossLines.Parting(Kind, shift))); }
+            BossDialog.Active = false;
             finished = true;
+            if (Kind == CouncilSpecial.Shade || Kind == CouncilSpecial.Ouroboros) ExpansionProgress.Count(Kind == CouncilSpecial.Shade ? "shade.wins" : "ouroboros.wins"); // v2.4.35 (the Wyrm counts its own)
             yield return new WaitForSeconds(1.2f);
             if (member != null)
             {
@@ -144,6 +166,16 @@ namespace WolHybridBosses
             }
             Bounties.Report(BountyKind.Rival, null);
         }
+
+        // v2.4.84: the Council arena of a replaced element drawn as its stage (the crypt, the Athanor's marble and brass), its
+        // lights to match; after the scene change's own revert (as the Corrupted Council does).
+        IEnumerator DrawArena(StageVariant v)
+        {
+            while (Time.timeSinceLevelLoad < 1.7f) yield return null;
+            try { ChaosStages.Apply(true, v); Plugin.Log.LogInfo("COUNCIL arena drawn as " + v); } catch (Exception ex) { Plugin.Log.LogWarning("COUNCIL arena: " + ex.Message); }
+        }
+
+        internal static string ShiftedTitle(CouncilSpecial k, string shift) { string t = BossLines.Title(k); return shift == null || t == null ? t : t.Replace("The ", "The " + SchoolShift.Adjective(shift) + " "); }
 
         internal static bool PlayerDown() { Player p = Elites.Player0; return p == null || p.IsDead; }
         internal static bool Alive(Enemy e) { return e != null && e.health != null && e.health.CurrentHealthValue > 0; }
@@ -185,6 +217,7 @@ namespace WolHybridBosses
             yield return null;
             if (shade == null) { done(true); yield break; }
             Look(shade);
+            try { Color ec = ElementalGiants.ElementColor(prefix); Color32 e32 = ec; RobeArt.Dress(shade, RobeArt.ShadeFor(prefix, (e32.r << 16) | (e32.g << 8) | e32.b)); } catch (Exception) { } // v2.4.48: its own torn robe
             shade.gameObject.AddComponent<ShadeTrail>();
             string title = "The Shade of the " + ElementalGiants.ElementColorName(prefix) + " Master";
             yield return r.StartCoroutine(Rivals.Intro(shade, title, "In the Master's place  ·  its pools drain your infusions while you stand in them"));

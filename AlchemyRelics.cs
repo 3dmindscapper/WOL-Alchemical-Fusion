@@ -19,6 +19,9 @@ namespace WolHybridBosses
         public string ID, Name, Desc, Ramp;
         public string[] IconWords;
         public int PactLevel; // best Pact level that unlocks it
+        public Func<bool> Unlock; // v2.4.56: unlocked by this instead of the Pact (the gilded relics)
+        public bool Alchemy;      // v2.4.56: hidden until the Alchemist falls
+        public bool Necro;        // v2.4.59: hidden until the Necromancer falls
     }
 
     internal static class AlchemyRelics
@@ -30,6 +33,14 @@ namespace WolHybridBosses
             new AlchemyRelicDef { ID = "AlchemicalRetort", Name = "Retort", Desc = "Sacrificing an arcana at Tomix refunds 40% of the gold.", Ramp = "Earth", IconWords = new[] { "pot", "cauldron", "jar", "urn", "bowl" }, PactLevel = 9 },
             new AlchemyRelicDef { ID = "AlchemicalSaltOfSaturn", Name = "Salt of Saturn", Desc = "Infusing at Tomix costs 40% less gold, but each infusion costs 8% of your max health.", Ramp = "Chaos", IconWords = new[] { "salt", "sand", "dust", "ash", "bag" }, PactLevel = 12 },
             new AlchemyRelicDef { ID = "AlchemicalSalAmmoniac", Name = "Sal Ammoniac", Desc = "Each element a Pure arcana absorbs at Tomix counts twice.", Ramp = "Water", IconWords = new[] { "crystal", "gem", "shard", "prism" }, PactLevel = 15 },
+            // v2.4.56: the gilded relics (Aurification), hidden until the Alchemist falls
+            new AlchemyRelicDef { ID = "AlchemicalGoldLeaf", Name = "Gold Leaf", Desc = "Enemies turn silver after 2 gold-arcana hits and gold after 5 (instead of 3 and 6).", Ramp = "Radiant", IconWords = new[] { "leaf", "feather", "page", "scroll" }, Alchemy = true, Unlock = () => Progress.GetInt("aurum.golds") >= 25 },
+            new AlchemyRelicDef { ID = "AlchemicalElectrumCoil", Name = "Electrum Coil", Desc = "Each shatter arcs to the nearest gold enemy within reach and shatters it too.", Ramp = "Thunder", IconWords = new[] { "coil", "spring", "wire", "battery", "bolt" }, Alchemy = true, Unlock = () => Progress.GetInt("aurum.shatters") >= 60 },
+            new AlchemyRelicDef { ID = "AlchemicalTouchstone", Name = "Touchstone", Desc = "Silver and gold enemies take 10% more of your damage.", Ramp = "Radiant", IconWords = new[] { "stone", "rock", "ore", "gem" }, Alchemy = true, Unlock = () => Progress.GetInt("aurum.gilds") >= 6 },
+            // v2.4.59: necromancy's relics, hidden until the Necromancer falls
+            new AlchemyRelicDef { ID = "AlchemicalGraveDust", Name = "Grave Dust", Desc = "Enemies are Doomed at 2 stacks instead of 3.", Ramp = "Chaos", IconWords = new[] { "dust", "ash", "sand", "bag", "pouch" }, Alchemy = true, Necro = true, Unlock = () => Progress.GetInt("necro.doomkills") >= 30 },
+            new AlchemyRelicDef { ID = "AlchemicalBlackCandle", Name = "Black Candle", Desc = "Revenants last 50% longer.", Ramp = "Chaos", IconWords = new[] { "candle", "torch", "lantern", "flame" }, Alchemy = true, Necro = true, Unlock = () => Progress.GetInt("necro.revenants") >= 20 },
+            new AlchemyRelicDef { ID = "AlchemicalBoneCharm", Name = "Bone Charm", Desc = "Corpse Bursts are 30% wider.", Ramp = "Chaos", IconWords = new[] { "bone", "skull", "tooth", "charm", "amulet" }, Alchemy = true, Necro = true, Unlock = () => Progress.GetInt("necro.bursts") >= 50 },
         };
 
         static readonly Dictionary<string, int> held = new Dictionary<string, int>();
@@ -43,8 +54,30 @@ namespace WolHybridBosses
         internal static bool SaltOfSaturn { get { return Holds("AlchemicalSaltOfSaturn"); } }
         internal static bool SalAmmoniac { get { return Holds("AlchemicalSalAmmoniac"); } }
 
+        internal static string How(AlchemyRelicDef d)
+        {
+            switch (d.ID)
+            {
+                case "AlchemicalGoldLeaf": return "Turn 25 enemies gold (" + Progress.GetInt("aurum.golds") + ")";
+                case "AlchemicalElectrumCoil": return "Shatter 60 gold enemies (" + Progress.GetInt("aurum.shatters") + ")";
+                case "AlchemicalTouchstone": return "Gild 6 arcana at Tomix (" + Progress.GetInt("aurum.gilds") + ")";
+                case "AlchemicalGraveDust": return "Kill 30 Doomed enemies (" + Progress.GetInt("necro.doomkills") + ")";
+                case "AlchemicalBlackCandle": return "Raise 20 Revenants (" + Progress.GetInt("necro.revenants") + ")";
+                case "AlchemicalBoneCharm": return "Set off 50 Corpse Bursts (" + Progress.GetInt("necro.bursts") + ")";
+                default: return "Best Pact " + d.PactLevel;
+            }
+        }
+
         internal static AlchemyRelicDef Def(string id) { foreach (AlchemyRelicDef d in All) if (d.ID == id) return d; return null; }
-        internal static bool Unlocked(AlchemyRelicDef d) { return d != null && (PactModifiers.Best >= d.PactLevel || TestKeys.AllRobes); }
+        internal static bool Unlocked(AlchemyRelicDef d)
+        {
+            if (d == null) return false;
+            if (d.Alchemy && !AlchemyElement.Open) return false; // v2.4.56: no hint of them before the Alchemist falls
+            if (d.Necro && !WolHybridBosses.Necro.Open) return false; // v2.4.59
+            if (TestKeys.AllRobes) return true;
+            if (d.Unlock != null) { try { return d.Unlock(); } catch (Exception) { return false; } }
+            return PactModifiers.Best >= d.PactLevel;
+        }
 
         internal static void TryRegister()
         {
@@ -65,6 +98,12 @@ namespace WolHybridBosses
                 case "AlchemicalMercuryVial": return new MercuryVialRelic();
                 case "AlchemicalRetort": return new RetortRelic();
                 case "AlchemicalSaltOfSaturn": return new SaltOfSaturnRelic();
+                case "AlchemicalGoldLeaf": return new GoldLeafRelic();
+                case "AlchemicalElectrumCoil": return new ElectrumCoilRelic();
+                case "AlchemicalTouchstone": return new TouchstoneRelic();
+                case "AlchemicalGraveDust": return new GraveDustRelic();
+                case "AlchemicalBlackCandle": return new BlackCandleRelic();
+                case "AlchemicalBoneCharm": return new BoneCharmRelic();
                 default: return new SalAmmoniacRelic();
             }
         }
@@ -135,6 +174,14 @@ namespace WolHybridBosses
     internal class RetortRelic : Item { public RetortRelic() { ID = "AlchemicalRetort"; category = Category.Misc; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
     internal class SaltOfSaturnRelic : Item { public SaltOfSaturnRelic() { ID = "AlchemicalSaltOfSaturn"; category = Category.Misc; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
     internal class SalAmmoniacRelic : Item { public SalAmmoniacRelic() { ID = "AlchemicalSalAmmoniac"; category = Category.Misc; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+
+    internal class GoldLeafRelic : Item { public GoldLeafRelic() { ID = "AlchemicalGoldLeaf"; category = Category.Offense; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+    internal class ElectrumCoilRelic : Item { public ElectrumCoilRelic() { ID = "AlchemicalElectrumCoil"; category = Category.Offense; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+    internal class TouchstoneRelic : Item { public TouchstoneRelic() { ID = "AlchemicalTouchstone"; category = Category.Offense; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+
+    internal class GraveDustRelic : Item { public GraveDustRelic() { ID = "AlchemicalGraveDust"; category = Category.Offense; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+    internal class BlackCandleRelic : Item { public BlackCandleRelic() { ID = "AlchemicalBlackCandle"; category = Category.Misc; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
+    internal class BoneCharmRelic : Item { public BoneCharmRelic() { ID = "AlchemicalBoneCharm"; category = Category.Offense; } public override void Activate() { AlchemyRelics.Activate(ID); } public override void Deactivate() { AlchemyRelics.Deactivate(ID); } }
 
     // Your own icons: BepInEx/plugins/<the folder this DLL is in>/icons/<ID>.png (relics, and the mod's arcana).
     internal static class IconOverride

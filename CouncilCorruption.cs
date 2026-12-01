@@ -222,6 +222,34 @@ namespace WolHybridBosses
                         "You've got the spark, wizard. Lightning's enough for us... for now!" } } },
         };
 
+        // v2.4.95: the Masters in Necromancy and in Alchemy
+        static readonly Dictionary<string, string[][]> NecroLines = new Dictionary<string, string[][]>
+        {
+            { "FireBoss", new[] { new[] { "Flames die out, wizard. Bones don't. I've been taking lessons from the grave, and I think I'm a natural!", "Don't worry, if you fall, I'll make sure you get back up. Sort of." },
+                                  new[] { "Brr... it's so cold being dead-adjacent. How do they stand it?", "Back to fire for me. Warm, bright, and nobody's skeleton gets involved." } } },
+            { "IceBoss", new[] { new[] { "Cold and stillness, wizard. The grave is only winter that never ends, and I have always loved winter.", "Let us see how long you can keep moving." },
+                                 new[] { "The dead are... very quiet company. Perhaps too quiet, even for me.", "I return to the frost. At least ice melts in spring." } } },
+            { "EarthBoss", new[] { new[] { "Everything returns to the earth eventually. I figured I'd just skip ahead and talk to the bones directly!", "They've got a lot of opinions, wizard. Mostly about you." },
+                                   new[] { "Hah! Turns out the dead don't hold up so well against you.", "I'll stick to rocks. Rocks never complain about being raised." } } },
+            { "AirBoss", new[] { new[] { "A last breath is still a breath, wizard. I've learned to command those too.", "Listen. The wind is full of whispers today." },
+                                 new[] { "So many voices... I think I need some fresh air. Living air.", "Back to the open sky for me. Do take care down here." } } },
+            { "LightningBoss", new[] { new[] { "A jolt can start a heart. Turns out it can start a dead one too! Watch this!", "Necro-thunder, wizard. You heard it here first." },
+                                       new[] { "Okay, okay, maybe zapping skeletons was a little much.", "I'm going back to plain old lightning. Way fewer bones on the floor." } } },
+        };
+        static readonly Dictionary<string, string[][]> AlchemyLines = new Dictionary<string, string[][]>
+        {
+            { "FireBoss", new[] { new[] { "Fire is the first tool of the Great Work, and look what I made with it! Gold, wizard! Gold everywhere!", "Careful, my flames turn everything they touch. You included." },
+                                  new[] { "Hm. Turns out not everything should be turned into gold.", "I'll keep my fire plain. It's prettier that way anyway." } } },
+            { "IceBoss", new[] { new[] { "Patience, purity, precision. Alchemy suits a cold mind, and mine has never been colder.", "Hold still while I transmute you." },
+                                 new[] { "Even gold cracks in the cold. A lesson, I suppose.", "I shall return to simple frost. Do keep your edges sharp." } } },
+            { "EarthBoss", new[] { new[] { "Lead, iron, gold, it's all just dirt that learned some manners! I've been teaching it.", "Let's see what you turn into, wizard!" },
+                                   new[] { "Whew. Gold's heavy stuff. My back's killing me.", "Back to good honest stone. It doesn't try to be anything else." } } },
+            { "AirBoss", new[] { new[] { "Mercury is quick, and so am I. The Work has given the wind a silver edge, wizard.", "Try not to blink." },
+                                 new[] { "Quicksilver is so slippery. I think I let it get away from me.", "The plain wind will do. It never weighs me down." } } },
+            { "LightningBoss", new[] { new[] { "A spark to light the furnace! The Great Work runs on lightning, wizard, and I'm the battery!", "Let's turn up the heat!" },
+                                       new[] { "Aaand the furnace blew. That's on me.", "Lightning by itself is more my speed. Less paperwork too." } } },
+        };
+
         static readonly Dictionary<string, string[][]> RadiantLines = new Dictionary<string, string[][]>
         {
             { "FireBoss", new[] {
@@ -287,6 +315,8 @@ namespace WolHybridBosses
                 case StageVariant.Radiant: return RadiantLines;
                 case StageVariant.Prism: return PrismLines;
                 case StageVariant.Pure: return PureLines; // v2.2.0
+                case StageVariant.Necro: return NecroLines;     // v2.4.95
+                case StageVariant.Athanor: return AlchemyLines; // v2.4.95
                 default: return ChaosLines;
             }
         }
@@ -413,7 +443,26 @@ namespace WolHybridBosses
             if (Forced != StageVariant.None) return Forced;
             if (!Plugin.CorruptedCouncil.Value) return StageVariant.None;
             StageVariant tv = ChaosRun.TierVariant(tier);
-            return tv == StageVariant.Infused ? StageVariant.None : tv; // v2.1.0: an Infused tier infuses its member instead (v2.2.0: a Pure tier purifies it)
+            if (tv == StageVariant.Infused) return StageVariant.None; // v2.1.0: an Infused tier infuses its member instead (v2.2.0: a Pure tier purifies it)
+            if (tv == StageVariant.None) tv = SchoolMaster(tier); // v2.4.95: sometimes the Master comes in Necromancy or Alchemy
+            return tv;
+        }
+
+        // v2.4.95: a plain tier's Master may come shifted into a school (once that school's tier is open): drawn so, its
+        // attacks in that school's colours (Alchemy's transmute you), its own lines. From the seed, so the board agrees.
+        internal static StageVariant SchoolMaster(int tier)
+        {
+            if (tier < 0 || tier > 2 || RunTiers.KindOf(tier) != RunTiers.Kind.Element) return StageVariant.None;
+            bool necro = TierUnlocks.Open(TierUnlocks.Step.Ossuary), alch = TierUnlocks.Open(TierUnlocks.Step.Athanor);
+            if (!necro && !alch) return StageVariant.None;
+            unchecked
+            {
+                int h = FinalRun.Seed ^ 0x7e11a3 ^ (tier * 6151);
+                h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+                if ((h & 0x7fffffff) % 10000 >= Plugin.MasterSchoolChance.Value * 10000f) return StageVariant.None;
+                if (necro && alch) return ((h >> 9) & 1) == 0 ? StageVariant.Necro : StageVariant.Athanor;
+                return necro ? StageVariant.Necro : StageVariant.Athanor;
+            }
         }
 
         internal static bool IsCorrupted(int tier) { return CouncilVariant(tier) != StageVariant.None; }
@@ -470,9 +519,14 @@ namespace WolHybridBosses
             // instead of a faint multiply. Prism keeps its hue cycle.
             string bodyKey = Infused.HasValue ? ElementRamps.ForElement(Infused.Value) : ElementRamps.ForVariant(Variant);
             int recoloured = 0;
-            if (!vi.Rainbow && bodyKey != null) recoloured = RecolorEngine.RecolorBody(b, bodyKey);
-            Plugin.Log.LogInfo("COUNCIL body recolour (" + (bodyKey ?? "prism") + "): " + recoloured + " part(s)");
-            if (vi.Rainbow) { if (b.GetComponent<PrismCycle>() == null) b.gameObject.AddComponent<PrismCycle>(); }
+            // v2.4.88: the shifted Council: the Master drawn in its shift on its own frames (ShiftedCouncilArt), not recoloured
+            string theme = Infused.HasValue ? ShiftedCouncilArt.ThemeOf(Infused.Value) : ShiftedCouncilArt.ThemeOf(Variant);
+            bool drawn = b.GetComponent<TrueSkin>() == null && ShiftedCouncilArt.Wear(b, theme);
+            if (drawn) recoloured = -1;
+            else if (!vi.Rainbow && bodyKey != null) recoloured = RecolorEngine.RecolorBody(b, bodyKey);
+            Plugin.Log.LogInfo("COUNCIL body " + (drawn ? "drawn shifted (" + theme + ")" : "recolour (" + (bodyKey ?? "prism") + "): " + recoloured + " part(s)"));
+            if (Variant == StageVariant.Athanor) VariantMark.Set(b, StageVariant.Athanor); // v2.4.95: an alchemical Master's hits transmute you
+            if (vi.Rainbow && !drawn) { if (b.GetComponent<PrismCycle>() == null) b.gameObject.AddComponent<PrismCycle>(); }
             else
                 foreach (SpriteRenderer sr in b.GetComponentsInChildren<SpriteRenderer>(true))
                 {

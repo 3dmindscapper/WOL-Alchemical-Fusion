@@ -22,9 +22,15 @@ namespace WolHybridBosses
             { "Earth",   new[] { C(0.18f, 0.1f, 0.04f), C(0.38f, 0.22f, 0.1f), C(0.58f, 0.4f, 0.2f), C(0.78f, 0.62f, 0.38f), C(0.93f, 0.85f, 0.66f) } },
             { "Thunder", new[] { C(0.25f, 0.22f, 0.03f), C(0.6f, 0.52f, 0.05f), C(0.98f, 0.85f, 0.15f), C(1f, 0.96f, 0.55f), C(1f, 1f, 0.92f) } },
             { "Wind",    new[] { C(0.05f, 0.25f, 0.22f), C(0.2f, 0.55f, 0.45f), C(0.5f, 0.85f, 0.7f), C(0.8f, 0.98f, 0.88f), C(0.97f, 1f, 0.97f) } },
+            { "Slate",   new[] { C(0.12f, 0.15f, 0.14f), C(0.2f, 0.25f, 0.23f), C(0.32f, 0.38f, 0.35f), C(0.48f, 0.54f, 0.5f), C(0.72f, 0.77f, 0.74f) } }, // v2.4.46: the coffin block when its palette can't be found
+            { "Slime",   new[] { C(0.08f, 0.2f, 0.05f), C(0.22f, 0.45f, 0.12f), C(0.42f, 0.7f, 0.22f), C(0.68f, 0.88f, 0.4f), C(0.9f, 0.98f, 0.7f) } }, // v2.4.43: Hive Brood's slimes when the blob's palette is missing
             { "Chaos",   new[] { C(0.08f, 0.02f, 0.14f), C(0.3f, 0.08f, 0.48f), C(0.62f, 0.35f, 0.95f), C(0.85f, 0.72f, 1f) } },
             { "Pure",    new[] { C(0.32f, 0.32f, 0.4f), C(0.6f, 0.6f, 0.7f), C(0.84f, 0.85f, 0.92f), C(0.96f, 0.97f, 1f), C(1f, 1f, 1f) } }, // v1.1.0: the White Alchemist / White Mantle
             { "Radiant", new[] { C(0.55f, 0.38f, 0.12f), C(0.95f, 0.72f, 0.25f), C(1f, 0.93f, 0.65f), C(1f, 1f, 0.96f) } },
+            { "Necro",   new[] { C(0.08f, 0.04f, 0.12f), C(0.3f, 0.16f, 0.4f), C(0.6f, 0.45f, 0.66f), C(0.86f, 0.82f, 0.76f), C(1f, 0.98f, 0.92f) } }, // v2.4.60: necromancy (violet-black to bone)
+            { "Athanor", new[] { C(0.16f, 0.1f, 0.05f), C(0.42f, 0.27f, 0.1f), C(0.74f, 0.52f, 0.2f), C(0.96f, 0.8f, 0.42f), C(1f, 0.95f, 0.78f) } }, // v2.4.81: the Athanor (brass to gold)
+            { "Philosopher", new[] { C(0.22f, 0.15f, 0.08f), C(0.56f, 0.5f, 0.42f), C(0.84f, 0.8f, 0.72f), C(0.97f, 0.94f, 0.86f), C(1f, 0.84f, 0.42f) } }, // v2.4.83: the Philosopher's Golem (marble, gold at its brightest)
+            { "Rot",     new[] { C(0.06f, 0.12f, 0.04f), C(0.2f, 0.32f, 0.1f), C(0.42f, 0.58f, 0.18f), C(0.66f, 0.82f, 0.36f), C(0.88f, 0.98f, 0.66f) } },  // v2.4.60: an arcana rotted at Tomix (sickly green)
             { "Rubedo",  new[] { C(0.25f, 0.02f, 0.05f), C(0.62f, 0.06f, 0.1f), C(0.88f, 0.22f, 0.12f), C(1f, 0.62f, 0.2f), C(1f, 0.9f, 0.62f) } }, // v2.2.0: the red stage of the Great Work (crimson to gold)
         };
 
@@ -136,6 +142,8 @@ namespace WolHybridBosses
                 case StageVariant.Chaos: return "Chaos";
                 case StageVariant.Radiant: return "Radiant";
                 case StageVariant.Pure: return "Pure"; // v2.2.0
+                case StageVariant.Necro: return "Necro"; // v2.4.69
+                case StageVariant.Athanor: return "Athanor"; // v2.4.81
                 default: return null;
             }
         }

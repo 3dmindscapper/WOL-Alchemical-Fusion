@@ -126,6 +126,7 @@ namespace WolHybridBosses
             AlchemistTrueForm.RememberPalettes(e); // v1.1.1: the originals, for its true form's element looks
             try { RecolorEngine.RecolorBody(e, "Pure", false); } catch (Exception ex) { Plugin.Log.LogWarning("ALCHEMIST recolour failed: " + ex.Message); }
             WhiteAura.Attach(e.transform, e.spriteRenderer != null ? e.spriteRenderer.material : null);
+            RobeArt.Dress(e, RobeArt.Alchemist); // v2.4.44: its own robe (white, crimson trim, a halo)
             Plugin.Log.LogInfo("ALCHEMIST ready: white, aura, every arcana dual");
         }
 
@@ -133,6 +134,7 @@ namespace WolHybridBosses
         internal static void Rewards()
         {
             string learned = TeachInfusion();
+            List<AlchemicalArcanaDef> lockedBefore = AlchemicalUnlocks.Locked(); // v2.4.52: the Alchemy arcana appear now
             Progress.AddInt("alchemist.wins", 1);
             if (AlchemistTrueForm.Earned) InfusedStages.Unlock(); // v2.1.0: its true form beaten: the elements are unbound
             Rubedo.Victory(); // v2.2.0: its fourth phase beaten: true fusion, Pure stages, the Philosopher's Robe
@@ -143,8 +145,14 @@ namespace WolHybridBosses
                 Progress.SetBool("mantle.on", true);
             }
             Plugin.Log.LogInfo("ALCHEMIST defeated (wins " + Progress.GetInt("alchemist.wins") + ")" + (learned != null ? ", learned " + learned : "") + (first ? ", White Mantle unlocked" : ""));
-            if (first) IntroUI.Show("The White Mantle is yours", (MantleRobe.Registered ? "A new robe in the wardrobe" : "Wear it from the modifiers menu (F1 in the Hub)") + "  ·  infused arcana hit harder and cool down faster" + (learned != null ? "  ·  learned " + learned : ""), White, null, 6f);
+            if (first) AlchemyElement.JustOpened = true; // v2.4.51: the Alchemy page opens (its last words say so)
+            if (first) IntroUI.Show("The White Mantle is yours", (MantleRobe.Registered ? "A new robe in the wardrobe" : "Wear it from the modifiers menu (F1 in the Hub)") + "  ·  infused arcana hit harder and cool down faster" + (learned != null ? "  ·  learned " + learned : "") + "  ·  the Alchemy page opens in Tomi's book", White, null, 6.5f);
             else if (learned != null) IntroUI.Show("Infusion learned", learned, White, null, 4f);
+            if (first && Plugin.CustomArcana.Value) // shown after the epilogue's Ending card (ChampionEpilogue)
+            {
+                AlchemyElement.Revealed = new List<string>();
+                foreach (AlchemicalArcanaDef d in lockedBefore) if (d.Alchemy && AlchemicalArcana.Unlocked(d)) AlchemyElement.Revealed.Add(d.Name);
+            }
         }
 
         // One new infused version of an arcana you're carrying (unlocked for good).
@@ -232,7 +240,7 @@ namespace WolHybridBosses
             if (!want) { if (Active) Clear(); return; }
             owner = p;
             Active = true;
-            Whiten(p);
+            RobeArt.DressPlayer(p, RobeArt.Alchemist); // v2.4.48: the Alchemist's own robe (was a white recolour: Whiten)
             if (aura == null || aura.transform.parent != p.transform) aura = WhiteAura.Attach(p.transform, p.spriteRenderer != null ? p.spriteRenderer.material : null);
             UpdateCooldowns(p);
         }
@@ -281,6 +289,7 @@ namespace WolHybridBosses
         void Clear()
         {
             Active = false;
+            RobeArt.Undress(owner ?? Elites.Player0, RobeArt.Alchemist);
             foreach (KeyValuePair<Material, Texture> kv in originals) if (kv.Key != null) kv.Key.SetTexture("_Palette", kv.Value);
             originals.Clear();
             foreach (KeyValuePair<string, StatData> kv in cooldowns) { try { kv.Value.ModifyMod(StatData.cdStr, CooldownMod, false); } catch (Exception) { } }
